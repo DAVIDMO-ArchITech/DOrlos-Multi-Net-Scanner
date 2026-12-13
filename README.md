@@ -24,6 +24,18 @@ Cameras, IP phones, printers, UPSes, HVAC controllers, card readers, NAS boxes, 
 
 </div>
 
+---
+
+## Why this exists
+
+Most free network scanners give you a list of IP addresses, MAC addresses and, if you're lucky, a maker. Then you walk around the office trying to work out which "unknown device" is the camera in the lobby, which is the UPS and which is the card reader on the back door. Scanning several subnets usually means several scans, and the maker lookup often comes back blank.
+
+This app answers the question you actually have: **what is on my network, and what is each thing?** It scans every network you give it at the same time, names each device's type with the reason it decided, and works completely offline. It's free and open source, so you can read exactly what it does. That matters when fake download sites for popular scanners have been used to spread malware.
+
+It replaces **D.Orlo's Multi-Net Inventory**, an earlier app that could only compare reports from other scanners. Importing and comparing those reports is now built in here, alongside live scanning.
+
+> **Honest note:** Nmap is still the tool for deep, scriptable security scanning, and Fing for scanning from a phone. This app aims to give you the fastest *readable* inventory on Windows.
+
 ## Screenshots
 
 <table>
@@ -43,11 +55,18 @@ Cameras, IP phones, printers, UPSes, HVAC controllers, card readers, NAS boxes, 
 
 **Shortcuts:** `F5` scan · `Esc` stop · `Ctrl+F` search · `Ctrl+Shift+E` open in Excel · `Ctrl+E` export · `Ctrl+S` / `Ctrl+O` save / open a scan · `Ctrl+L` MAC lookup · `Ctrl+C` copy the selected IPs · double-click a device to open it.
 
-## Download
+## Download and run
 
-Get `DOrlos-Multi-Net-Scanner-v1.0.0-win-x64.exe` from **[Releases](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases/latest)**. It's one file and doesn't need installing or .NET. It runs on Windows 10 and 11 (64-bit).
+1. Go to **[Releases](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases/latest)** and download **`DOrlos-Multi-Net-Scanner-…-win-x64.exe`**. A `.zip` of the same file is also there.
+2. Double-click it. There's nothing to install, and .NET is built in.
+3. Click **My networks** (or type your own ranges) and press **Scan** (`F5`).
+4. Click a type chip to see just the cameras, printers or phones, or press **Open in Excel**.
 
-Windows SmartScreen may warn the first time, because the app isn't code-signed. Click **More info → Run anyway**.
+Want to look around first? **Help → Open the demo office network** loads a made-up 33-device office without scanning anything.
+
+> **"Windows protected your PC"?** The app isn't code-signed yet (signing certificates cost hundreds of dollars a year), so Windows SmartScreen warns about new downloads. Click **More info → Run anyway**. You can check the download against the SHA-256 hash in the release notes, or [build it yourself](#building-from-source).
+
+**Requirements:** Windows 10 (version 2004 or later) or Windows 11, 64-bit.
 
 ## What it does
 
@@ -136,7 +155,7 @@ The same /24 home network (18 devices: router, printer, PC, laptops, phones, Rok
 | Command line | Yes | Yes | Yes |
 | Free / open source | **Yes / MIT** | Free / closed | Yes / GPL-2.0 |
 
-Timings will vary with your network. Nmap remains the tool for deep, scriptable security scanning, and Fing for phones. This app's goal is the fastest *readable* inventory on Windows: what's on the network, what each thing is, and what you can do with it.
+Timings will vary with your network.
 
 ## Privacy
 
@@ -160,21 +179,44 @@ It needs admin rights on the target PC and Windows file sharing reachable (port 
 
 ## Building from source
 
-Requires the .NET 11 SDK.
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) (or Visual Studio 2026 with the .NET desktop workload).
 
-```
+```powershell
+git clone https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner.git
+cd DOrlos-Multi-Net-Scanner
 dotnet build src/App
 dotnet run --project src/App
 .\publish.ps1                                    # the single-file release .exe and .zip
 dotnet run --project tools/OuiBuilder            # rebuild the built-in MAC database from the latest sources
 ```
 
-## Help and feedback
+## Help and support
 
-- Questions: [Discussions → Q&A](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/q-a)
-- Bugs: [open a bug report](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/new/choose)
-- Ideas: [Discussions → Ideas](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/ideas)
+This is a one-person project, kept simple on purpose:
+
+| I want to… | Go here |
+|---|---|
+| Ask a question or get help | 💬 [Discussions → Q&A](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/q-a) |
+| Report a bug | 🐞 [Open a bug report](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/new?template=bug_report.yml) |
+| Suggest a feature | 💡 [Discussions → Ideas](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/ideas) |
+| Share how you use it | 🙌 [Discussions → Show and tell](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/show-and-tell) |
+| See what changed | 📝 [CHANGELOG](CHANGELOG.md) · [Announcements](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/announcements) |
+
+Please don't post real IP addresses, MAC addresses or device names from a network you manage. Export from the demo network, or change the details. See [SUPPORT.md](SUPPORT.md) for tips.
+
+## Roadmap
+
+Ideas being considered (vote or suggest in [Ideas](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/ideas)):
+
+- [ ] Choose which network adapter to scan from, and filter results by adapter (wired, Wi-Fi, VPN)
+- [ ] Inventory filters that combine a brand with a product, such as Dell + iDRAC or HPE + iLO
+- [ ] Attach a photo or screenshot to a device
+- [ ] Compare two saved scans side by side
+- [ ] Scheduled scans with a report of new and missing devices
+- [ ] IPv6 neighbor discovery
 
 ## License
 
 [MIT](LICENSE). The MAC data comes from the IEEE, Wireshark and maclookup.app; see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md).
+
+Product names are trademarks of their owners and are mentioned only for comparison. This project is not affiliated with any of them. Screenshots use a made-up network.
