@@ -6,14 +6,15 @@ using System.Xml.Linq;
 
 namespace MultiNetScanner.Core;
 
-public enum ExportFormat { Csv, Tsv, Html, Xml, Json, Text, IpList, IpPortList }
+public enum ExportFormat { Excel, Csv, Tsv, Html, Xml, Json, Text, IpList, IpPortList }
 
 /// <summary>Writes scan results in every format people ask for.</summary>
 public static class Exporter
 {
     public static readonly (ExportFormat Format, string Name, string Ext)[] Formats =
     [
-        (ExportFormat.Csv, "CSV spreadsheet (Excel)", "csv"),
+        (ExportFormat.Excel, "Excel workbook", "xlsx"),
+        (ExportFormat.Csv, "CSV (Excel and other spreadsheets)", "csv"),
         (ExportFormat.Tsv, "Tab-separated text", "tsv"),
         (ExportFormat.Html, "HTML report", "html"),
         (ExportFormat.Xml, "XML", "xml"),
@@ -23,7 +24,7 @@ public static class Exporter
         (ExportFormat.IpPortList, "IP:port list", "txt"),
     ];
 
-    private static readonly (string Header, Func<HostResult, string?> Value)[] Columns =
+    internal static readonly (string Header, Func<HostResult, string?> Value)[] Columns =
     [
         ("IP", h => h.Ip),
         ("Status", h => h.IsAlive ? "Alive" : "Dead"),
@@ -63,11 +64,13 @@ public static class Exporter
 
     public static void Export(string path, IReadOnlyList<HostResult> hosts, ExportFormat format, string title)
     {
+        if (format == ExportFormat.Excel) { XlsxExport.Write(path, hosts, Columns, title); return; }
         File.WriteAllText(path, Render(hosts, format, title), new UTF8Encoding(format is ExportFormat.Csv or ExportFormat.Tsv));
     }
 
     public static string Render(IReadOnlyList<HostResult> hosts, ExportFormat format, string title) => format switch
     {
+        ExportFormat.Excel => throw new NotSupportedException("Excel workbooks are binary: use Export()."),
         ExportFormat.Csv => Delimited(hosts, ','),
         ExportFormat.Tsv => Delimited(hosts, '\t'),
         ExportFormat.Html => Html(hosts, title),

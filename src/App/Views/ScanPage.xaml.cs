@@ -332,9 +332,34 @@ public partial class ScanPage : UserControl
             Exporter.Export(dlg.FileName, rows, fmt, $"Network scan · {_vm.Targets.Replace(Environment.NewLine, ", ")}");
             Settings.LastFolder = Path.GetDirectoryName(dlg.FileName) ?? "";
             _vm.Status = $"Exported {rows.Count} device(s) to {dlg.FileName}";
-            if (fmt == ExportFormat.Html) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
+            if (fmt is ExportFormat.Html or ExportFormat.Excel) OpenFile(dlg.FileName);
         }
         catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't export:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void OpenInExcel_Click(object sender, RoutedEventArgs e) => OpenInExcel();
+
+    /// <summary>Writes what's shown to a workbook in the temp folder and opens it, with no Save dialog.</summary>
+    public void OpenInExcel()
+    {
+        var rows = _vm.RowsForExport(visibleOnly: true);
+        if (rows.Count == 0) { _vm.Status = "Nothing to open yet."; return; }
+        try
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "Multi-Net Scanner");
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, $"Network scan {DateTime.Now:yyyy-MM-dd HHmmss}.xlsx");
+            Exporter.Export(path, rows, ExportFormat.Excel, $"Network scan · {_vm.Targets.Replace(Environment.NewLine, ", ")}");
+            OpenFile(path);
+            _vm.Status = $"Opened {rows.Count} device(s) in Excel. Use Save As in Excel to keep it.";
+        }
+        catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't create the workbook:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void OpenFile(string path)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (Exception ex) { _vm.Status = $"Saved, but Windows couldn't open it ({ex.Message}). Is Excel or another spreadsheet app installed?"; }
     }
 
     public void SaveScan()

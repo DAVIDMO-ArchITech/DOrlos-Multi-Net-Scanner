@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         InputBindings.Add(new KeyBinding(new RelayCommand(() => _scanPage.OpenScan()), Key.O, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(new RelayCommand(() => _scanPage.SaveScan()), Key.S, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(new RelayCommand(() => _scanPage.Export()), Key.E, ModifierKeys.Control));
+        InputBindings.Add(new KeyBinding(new RelayCommand(() => _scanPage.OpenInExcel()), Key.E, ModifierKeys.Control | ModifierKeys.Shift));
         InputBindings.Add(new KeyBinding(new RelayCommand(() => { NavLookup.IsChecked = true; }), Key.L, ModifierKeys.Control));
 
         // A .mnscan file passed on the command line (e.g. double-clicked) opens straight away.
@@ -102,6 +103,7 @@ public partial class MainWindow : Window
     private void OpenScan_Click(object sender, RoutedEventArgs e) { ShowScanPage(); _scanPage.OpenScan(); }
     private void SaveScan_Click(object sender, RoutedEventArgs e) => _scanPage.SaveScan();
     private void Export_Click(object sender, RoutedEventArgs e) => _scanPage.Export();
+    private void OpenInExcel_Click(object sender, RoutedEventArgs e) => _scanPage.OpenInExcel();
     private void ImportReport_Click(object sender, RoutedEventArgs e) { ShowScanPage(); _scanPage.ImportReport(); }
 
     private void Demo_Click(object sender, RoutedEventArgs e)

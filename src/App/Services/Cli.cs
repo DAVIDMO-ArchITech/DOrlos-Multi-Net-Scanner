@@ -30,7 +30,7 @@ public static partial class Cli
 
         Options:
           --out <file>          Write results to a file (format from the extension, or --format)
-          --format <f>          csv | tsv | html | xml | json | txt | ips | ipports
+          --format <f>          xlsx | csv | tsv | html | xml | json | txt | ips | ipports
           --profile <p>         fast | standard | deep              (default: standard)
           --agents <n>          Parallel scan agents                (default: by CPU)
           --cores <n>           Limit the scan to n CPU cores
@@ -112,9 +112,10 @@ public static partial class Cli
         {
             var fmt = (Arg(args, "--format") ?? Path.GetExtension(outPath).TrimStart('.')).ToLowerInvariant() switch
             {
-                "tsv" => ExportFormat.Tsv, "html" or "htm" => ExportFormat.Html, "xml" => ExportFormat.Xml, "json" => ExportFormat.Json,
+                "xlsx" or "xls" or "excel" => ExportFormat.Excel, "tsv" => ExportFormat.Tsv, "html" or "htm" => ExportFormat.Html, "xml" => ExportFormat.Xml, "json" => ExportFormat.Json,
                 "txt" or "text" => ExportFormat.Text, "ips" => ExportFormat.IpList, "ipports" => ExportFormat.IpPortList, _ => ExportFormat.Csv,
             };
+            if (fmt == ExportFormat.Excel && !outPath.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) outPath = Path.ChangeExtension(outPath, ".xlsx");
             var list = results.Where(h => all || h.IsAlive).OrderBy(h => h.IpValue).ToList();
             Exporter.Export(Path.GetFullPath(outPath), list, fmt, $"Network scan: {targetText}");
             Console.WriteLine($"Saved {list.Count} rows to {Path.GetFullPath(outPath)}");

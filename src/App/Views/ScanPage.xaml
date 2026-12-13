@@ -135,6 +135,12 @@
                 <Button Style="{StaticResource SubtleButton}" Click="Columns_Click" ToolTip="Choose columns">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE71D;"/>
                 </Button>
+                <Button Style="{StaticResource SubtleButton}" Click="OpenInExcel_Click" ToolTip="Open what's shown in Excel as a formatted workbook (Ctrl+Shift+E)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9F9;" FontSize="13"/>
+                        <TextBlock Text="Open in Excel" Margin="6,0,0,0"/>
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource SubtleButton}" Click="Export_Click" ToolTip="Export what's shown (Ctrl+E)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="13"/>

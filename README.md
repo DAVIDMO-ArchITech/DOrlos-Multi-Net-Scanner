@@ -1,10 +1,47 @@
+<div align="center">
+
+<img src="docs/images/icon.png" width="112" alt="D.Orlo's Multi-Net Scanner icon">
+
 # D.Orlo's Multi-Net Scanner
 
-**Find every device on any number of networks at once, and see what each one is.** Cameras, IP phones, printers, UPSes, HVAC controllers, card readers, NAS boxes, TVs, phones and PCs are named, typed and linked to their maker. It runs on Windows, is free and open source, and works fully offline.
+**Find every device on any number of networks at once, and see what each one is. Free, private and offline.**
 
-![The scan page: 33 devices on two subnets, typed and grouped](docs/images/scan.png)
+Cameras, IP phones, printers, UPSes, HVAC controllers, card readers, NAS boxes, TVs, phones and PCs are named, typed and linked to their maker. Then open them in Excel with one click.
 
-<sub>The screenshot shows a fictional office network. Open [`docs/demo-office.mnscan`](docs/demo-office.mnscan) in the app to explore it.</sub>
+[![Download](https://img.shields.io/badge/Download-Windows%20x64-0E7490?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases/latest)
+
+[![Latest release](https://img.shields.io/github/v/release/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner?color=06B6D4)](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/total?color=19A979)](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-6A717B)](LICENSE)
+![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![MAC database](https://img.shields.io/badge/MAC%20database-59%2C678%20blocks-2563EB)
+
+<br>
+
+<img src="docs/images/scan.png" alt="The scan page: 33 devices on two subnets, typed, grouped by chips, with the details panel open" width="900">
+
+<sub>All screenshots show a made-up office network. Open it yourself from <b>Help → Open the demo office network</b>.</sub>
+
+</div>
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/filter-cameras.png" alt="Filtered to security cameras"><br><sub><b>One click per device type</b>: the chips filter to just the cameras, phones, printers and so on. <b>NEW</b> marks devices never seen before.</sub></td>
+<td width="50%"><img src="docs/images/context-menu.png" alt="Right-click menu"><br><sub><b>Right-click any device</b> to open it in a browser, ping it, wake it up, rescan, copy, comment or restart it remotely.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/lookup.png" alt="MAC lookup"><br><sub><b>MAC lookup</b>: paste any number of MACs in any format, or search makers by name. No internet needed.</sub></td>
+<td width="50%"><img src="docs/images/device-history.png" alt="Device history and Wake-on-LAN"><br><sub><b>Device history</b>: every device ever seen, when it was first and last seen, and Wake-on-LAN by MAC.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/settings.png" alt="Settings"><br><sub><b>Every option</b>: profiles, scan agents, CPU cores, ping/ARP limits, ports, identity checks and your own "Open with" commands.</sub></td>
+<td width="50%"><img src="docs/images/light-theme.png" alt="Light theme"><br><sub><b>Light, dark</b> or match Windows.</sub></td>
+</tr>
+</table>
+
+**Shortcuts:** `F5` scan · `Esc` stop · `Ctrl+F` search · `Ctrl+Shift+E` open in Excel · `Ctrl+E` export · `Ctrl+S` / `Ctrl+O` save / open a scan · `Ctrl+L` MAC lookup · `Ctrl+C` copy the selected IPs · double-click a device to open it.
 
 ## Download
 
@@ -43,14 +80,15 @@ The 30 device types include Router, Firewall, Switch/AP, PC, Server, Phone, Prin
 - **Device history:** every device ever seen is remembered (on this PC only). New devices are flagged **NEW**, and devices that stop answering are listed as **missing**.
 
 **Exports and saves**
-- **CSV** (Excel-safe), TSV, an **HTML report**, JSON, XML, text, IP list and IP:port list.
+- **Excel workbook (.xlsx)**: press **Open in Excel** and the results open straight in Excel, with no Save dialog, or export to a file. It has three sheets: **Devices** (every column, bold frozen header, filter buttons, real numbers for ping and TTL, NEW devices highlighted), **Summary** (counts by device type, maker and subnet) and **Open ports** (one row per device and port, ready for a pivot table).
+- Also CSV (Excel-safe), TSV, an **HTML report**, JSON, XML, text, IP list and IP:port list.
 - Save a whole scan (`.mnscan`) and open it later.
 - **Import reports from Angry IP Scanner and Advanced IP Scanner** (CSV, TXT or XML), or any CSV with an IP column. Devices already found gain whatever the report adds, the rest are added, and everything is re-identified. If a report saw a different MAC at an IP, the details panel says so.
 - **Help → Open the demo office network** shows a made-up 33-device office, so you can try every feature without scanning.
 
 **Command line too**
 ```
-MultiNetScanner.exe --scan "192.168.1.0/24, 10.0.0.0/24" --out scan.csv
+MultiNetScanner.exe --scan "192.168.1.0/24, 10.0.0.0/24" --out scan.xlsx
 MultiNetScanner.exe --scan auto --profile deep --out report.html
 MultiNetScanner.exe --lookup 00:1A:2B:3C:4D:5E
 MultiNetScanner.exe --update-mac-db
@@ -74,7 +112,6 @@ Each block also carries a **device type** where the maker tells you (Hikvision �
 - **MAC lookup** page: paste any number of MACs in any format, or search by maker name.
 - **Update from the internet** downloads the latest lists and rebuilds the database for your user, with no app update needed. **Use the built-in copy** switches back.
 
-![MAC lookup](docs/images/lookup.png)
 
 ## How it compares
 
@@ -94,7 +131,7 @@ The same /24 home network (18 devices: router, printer, PC, laptops, phones, Rok
 | Shared folders / logged-on user | Yes / Yes | Yes / Yes | No / via NetBIOS info |
 | NEW devices / missing devices | **Yes** | No | No |
 | Wake-on-LAN / remote shutdown / "open with" | Yes / Yes / Yes | Yes / Yes / Yes | No / No / Yes |
-| Exports | CSV, TSV, **HTML**, JSON, XML, TXT, IP lists | CSV, HTML, XML | CSV, TXT, XML, IP:port |
+| Exports | **Excel .xlsx (3 sheets)**, CSV, TSV, HTML, JSON, XML, TXT, IP lists | CSV, HTML, XML | CSV, TXT, XML, IP:port |
 | Imports the other two's reports | **Yes, merged into one view** | No | No |
 | Command line | Yes | Yes | Yes |
 | Free / open source | **Yes / MIT** | Free / closed | Yes / GPL-2.0 |
