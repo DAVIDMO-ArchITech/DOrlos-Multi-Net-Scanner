@@ -300,6 +300,14 @@ public sealed class Scanner
         }
 
         // 4) Vendor + device type
+        Identify(h);
+        h.ScanMs = (int)sw.ElapsedMilliseconds;
+        return h;
+    }
+
+    /// <summary>Looks up the MAC maker and works out the device type from everything known about the host.</summary>
+    public static void Identify(HostResult h)
+    {
         OuiInfo? oui = null;
         if (h.MacValue is ulong mac)
         {
@@ -308,9 +316,9 @@ public sealed class Scanner
             if (oui != null) { h.Vendor = oui.Vendor; h.VendorShort = oui.ShortName; h.VendorCountry = oui.Country; }
             else if (h.RandomizedMac) h.Vendor = "Private address (randomized by the device)";
         }
+        var reportedOs = h.OsGuess;
         DeviceClassifier.Classify(h, oui);
-        h.ScanMs = (int)sw.ElapsedMilliseconds;
-        return h;
+        if (!h.IsThisPc && !string.IsNullOrEmpty(reportedOs) && string.IsNullOrEmpty(h.OsGuess)) h.OsGuess = reportedOs;
     }
 
     private static async Task<string?> ReverseDnsAsync(uint ip, int timeoutMs, CancellationToken ct)

@@ -102,6 +102,21 @@ public partial class MainWindow : Window
     private void OpenScan_Click(object sender, RoutedEventArgs e) { ShowScanPage(); _scanPage.OpenScan(); }
     private void SaveScan_Click(object sender, RoutedEventArgs e) => _scanPage.SaveScan();
     private void Export_Click(object sender, RoutedEventArgs e) => _scanPage.Export();
+    private void ImportReport_Click(object sender, RoutedEventArgs e) { ShowScanPage(); _scanPage.ImportReport(); }
+
+    private void Demo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.IsScanning) return;
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Multi-Net Scanner demo office.mnscan");
+        using (var src = typeof(App).Assembly.GetManifestResourceStream("MultiNetScanner.demo-office.mnscan")!)
+        using (var dst = System.IO.File.Create(path)) src.CopyTo(dst);
+        ShowScanPage();
+        var keepTargets = _vm.Targets; // the demo's made-up networks shouldn't replace the user's list
+        _scanPage.OpenScan(path);
+        _vm.Targets = keepTargets;
+        _vm.Status = "Showing a made-up office network. Press Scan to scan your own networks again.";
+    }
+
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
     private void Clear_Click(object sender, RoutedEventArgs e) { if (_vm.IsIdle) { _vm.Clear(); _vm.Status = "Cleared."; } }
 

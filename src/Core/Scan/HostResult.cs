@@ -59,6 +59,8 @@ public sealed class HostResult : INotifyPropertyChanged
     public string? DeviceReason { get; set; }
     public string? OsGuess { get; set; }
     public bool IsGateway { get; set; }
+    /// <summary>Set when an imported report disagrees with the scan (e.g. a different MAC at this IP).</summary>
+    public string? Conflict { get; set; }
     public bool IsThisPc { get; set; }
 
     public DateTime ScannedAt { get; set; }

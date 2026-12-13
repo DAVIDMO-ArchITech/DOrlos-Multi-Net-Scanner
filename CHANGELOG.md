@@ -10,4 +10,6 @@ First release.
 - Built-in offline MAC database: 59,678 blocks merged from the IEEE registry, maclookup.app and Wireshark, with device types per maker, updatable from inside the app.
 - Device history with NEW and missing devices, comments, Wake-on-LAN, remote restart/shutdown, and customizable "Open with" commands.
 - Exports to CSV, TSV, HTML, JSON, XML, text and IP lists. Saved scans (.mnscan).
+- Imports Angry IP Scanner and Advanced IP Scanner reports and merges them with the results, flagging MAC conflicts. Also shows when one MAC answers at several IPs.
+- A built-in demo office network (Help menu).
 - Command-line mode for scripted scans and MAC lookups.

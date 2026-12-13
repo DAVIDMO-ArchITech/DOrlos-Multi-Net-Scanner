@@ -69,7 +69,10 @@ public partial class ScanPage : UserControl
             ("Ping", h.PingMs is null ? (h.IsAlive ? "No reply (found another way)" : null) : $"{h.PingText}  ·  TTL {h.Ttl}"),
             ("Packet loss", h.PingsSent > 1 ? $"{h.PacketLoss:0}% ({h.PingsSent - h.PingsReceived} of {h.PingsSent} lost)" : null),
             ("Found by", h.FoundByText), ("Target", h.Subnet), ("Scan time", h.ScanMs > 0 ? $"{h.ScanMs:N0} ms at {h.ScannedAt:T}" : null),
-            ("Gateway", h.IsGateway ? "Yes: this is the router for this network" : null));
+            ("Gateway", h.IsGateway ? "Yes: this is the router for this network" : null),
+            ("Same MAC at", _vm.SameMac(h) is { Count: > 0 } same
+                ? string.Join(", ", same.Select(x => x.Ip)) + "  (normal for routers and firewalls with several networks; otherwise an address conflict or proxy-ARP)" : null),
+            ("Report disagrees", h.Conflict));
         Rows(ServicesGrid,
             ("Open ports", h.OpenPorts.Count > 0 ? string.Join(", ", h.OpenPorts.Select(PortCatalog.Describe)) : (h.IsAlive ? "None of the scanned ports" : null)),
             ("Filtered ports", h.FilteredPorts.Count > 0 ? h.FilteredPortsText : null),
@@ -345,6 +348,24 @@ public partial class ScanPage : UserControl
         if (dlg.ShowDialog(Owner) != true) return;
         try { _vm.SaveScan(dlg.FileName); Settings.LastFolder = Path.GetDirectoryName(dlg.FileName) ?? ""; _vm.Status = $"Saved to {dlg.FileName}"; }
         catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't save:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    public void ImportReport()
+    {
+        if (_vm.IsScanning) { _vm.Status = "Wait for the scan to finish, then import."; return; }
+        var dlg = new OpenFileDialog
+        {
+            Title = "Import a report from Angry IP Scanner, Advanced IP Scanner or any CSV with an IP column",
+            Filter = "Scan reports (*.csv;*.txt;*.xml;*.tsv)|*.csv;*.txt;*.xml;*.tsv|All files|*.*",
+            Multiselect = true,
+            InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if (dlg.ShowDialog(Owner) != true) return;
+        foreach (var file in dlg.FileNames)
+        {
+            try { _vm.ImportReport(file); Settings.LastFolder = Path.GetDirectoryName(file) ?? ""; }
+            catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't read {Path.GetFileName(file)}:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
     }
 
     public void OpenScan(string? path = null)

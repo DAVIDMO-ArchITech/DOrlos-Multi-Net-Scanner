@@ -31,6 +31,9 @@
                 <MenuItem Header="_Save this scan…" InputGestureText="Ctrl+S" Click="SaveScan_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE74E;"/></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="_Import a report from another scanner…" Click="ImportReport_Click" ToolTip="Angry IP Scanner or Advanced IP Scanner CSV, TXT or XML, or any CSV with an IP column">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;"/></MenuItem.Icon>
+                </MenuItem>
                 <Separator/>
                 <MenuItem Header="_Export results…" InputGestureText="Ctrl+E" Click="Export_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;"/></MenuItem.Icon>
@@ -64,6 +67,7 @@
                     <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE897;"/></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="_Command-line options" Click="CliHelp_Click"/>
+                <MenuItem Header="Open the _demo office network" Click="Demo_Click"/>
                 <Separator/>
                 <MenuItem Header="Ask a _question" Click="Link_Click" Tag="/discussions/categories/q-a"/>
                 <MenuItem Header="Report a _bug" Click="Link_Click" Tag="/issues/new/choose"/>

@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <EmbeddedResource Include="..\..\docs\demo-office.mnscan" LogicalName="MultiNetScanner.demo-office.mnscan" />
   </ItemGroup>
 
   <ItemGroup>

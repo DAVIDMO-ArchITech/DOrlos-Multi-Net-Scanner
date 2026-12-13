@@ -45,6 +45,8 @@ The 30 device types include Router, Firewall, Switch/AP, PC, Server, Phone, Prin
 **Exports and saves**
 - **CSV** (Excel-safe), TSV, an **HTML report**, JSON, XML, text, IP list and IP:port list.
 - Save a whole scan (`.mnscan`) and open it later.
+- **Import reports from Angry IP Scanner and Advanced IP Scanner** (CSV, TXT or XML), or any CSV with an IP column. Devices already found gain whatever the report adds, the rest are added, and everything is re-identified. If a report saw a different MAC at an IP, the details panel says so.
+- **Help → Open the demo office network** shows a made-up 33-device office, so you can try every feature without scanning.
 
 **Command line too**
 ```
@@ -93,6 +95,7 @@ The same /24 home network (18 devices: router, printer, PC, laptops, phones, Rok
 | NEW devices / missing devices | **Yes** | No | No |
 | Wake-on-LAN / remote shutdown / "open with" | Yes / Yes / Yes | Yes / Yes / Yes | No / No / Yes |
 | Exports | CSV, TSV, **HTML**, JSON, XML, TXT, IP lists | CSV, HTML, XML | CSV, TXT, XML, IP:port |
+| Imports the other two's reports | **Yes, merged into one view** | No | No |
 | Command line | Yes | Yes | Yes |
 | Free / open source | **Yes / MIT** | Free / closed | Yes / GPL-2.0 |
 

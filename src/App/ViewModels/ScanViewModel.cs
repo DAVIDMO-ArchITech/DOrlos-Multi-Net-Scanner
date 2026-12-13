@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
@@ -84,7 +84,7 @@ public sealed partial class ScanViewModel : ObservableObject
         _ = UpdateTargetsInfoAsync();
     }
 
-    // ── Settings round-trip ───────────────────────────────────────────────────
+    // â”€â”€ Settings round-trip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     partial void OnTargetsChanged(string value)
     {
@@ -130,7 +130,7 @@ public sealed partial class ScanViewModel : ObservableObject
             foreach (var t in tokens)
             {
                 try { var s = TargetParser.ParseOne(t); if (s != null) count += s.Count; else names++; }
-                catch (FormatException ex) { errors.Add($"“{t}”: {ex.Message}"); }
+                catch (FormatException ex) { errors.Add($"â€œ{t}â€: {ex.Message}"); }
             }
             int ranges = tokens.Count - names - errors.Count;
             TargetsInfo = errors.Count > 0 ? errors[0]
@@ -149,7 +149,7 @@ public sealed partial class ScanViewModel : ObservableObject
         Targets = string.Join(Environment.NewLine, lines);
     }
 
-    // ── Scanning ──────────────────────────────────────────────────────────────
+    // â”€â”€ Scanning â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     [RelayCommand]
     public async Task StartAsync()
@@ -191,7 +191,7 @@ public sealed partial class ScanViewModel : ObservableObject
         _cts = new CancellationTokenSource();
         IsScanning = true; IsPaused = false;
         TotalCount = targets.Count; ScannedCount = 0; Progress = 0;
-        Status = isRescan ? $"Rescanning {targets.Count} device(s)…" : $"Scanning {targets.Count:N0} addresses with {o.Agents} agents…";
+        Status = isRescan ? $"Rescanning {targets.Count} device(s)â€¦" : $"Scanning {targets.Count:N0} addresses with {o.Agents} agentsâ€¦";
         _drain.Start();
         ScanSummary? sum = null;
         try { sum = await Task.Run(() => _scanner.RunAsync(targets, o, _cts.Token)); }
@@ -213,7 +213,7 @@ public sealed partial class ScanViewModel : ObservableObject
         var speed = sum.Elapsed.TotalSeconds > 0 ? sum.Scanned / sum.Elapsed.TotalSeconds : 0;
         Status = (sum.Cancelled ? "Stopped. " : "Done. ") +
                  $"{AliveCount} live device{(AliveCount == 1 ? "" : "s")} on {sum.Scanned:N0} addresses in {Fmt(sum.Elapsed)} ({speed:N0}/s)" +
-                 (NewCount > 0 ? $" · {NewCount} new" : "") + (missing > 0 ? $" · {missing} known device{(missing == 1 ? "" : "s")} didn't answer (Tools ▸ Device history)" : "");
+                 (NewCount > 0 ? $" Â· {NewCount} new" : "") + (missing > 0 ? $" Â· {missing} known device{(missing == 1 ? "" : "s")} didn't answer (Tools â–¸ Device history)" : "");
         ProgressText = "";
         ScanFinished?.Invoke();
     }
@@ -222,8 +222,8 @@ public sealed partial class ScanViewModel : ObservableObject
     {
         if (!IsScanning) return;
         ScannedCount = p.Done; TotalCount = p.Total; Progress = p.Fraction;
-        var eta = p.Remaining is { } r && p.Done < p.Total ? $" · about {Fmt(r)} left" : "";
-        ProgressText = $"{p.Done:N0} / {p.Total:N0} · {p.HostsPerSecond:N0}/s · {p.ActiveAgents} agents busy{eta}";
+        var eta = p.Remaining is { } r && p.Done < p.Total ? $" Â· about {Fmt(r)} left" : "";
+        ProgressText = $"{p.Done:N0} / {p.Total:N0} Â· {p.HostsPerSecond:N0}/s Â· {p.ActiveAgents} agents busy{eta}";
     }
 
     private static string Fmt(TimeSpan t) => t.TotalSeconds < 60 ? $"{t.TotalSeconds:0.0} s" : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min {t.Seconds} s" : $"{(int)t.TotalHours} h {t.Minutes} min";
@@ -235,7 +235,7 @@ public sealed partial class ScanViewModel : ObservableObject
     public void PauseResume()
     {
         if (_scanner == null || !IsScanning) return;
-        if (_scanner.IsPaused) { _scanner.Resume(); IsPaused = false; Status = "Scanning…"; }
+        if (_scanner.IsPaused) { _scanner.Resume(); IsPaused = false; Status = "Scanningâ€¦"; }
         else { _scanner.Pause(); IsPaused = true; Status = "Paused. Agents finish the address they're on, then wait."; }
     }
 
@@ -325,7 +325,7 @@ public sealed partial class ScanViewModel : ObservableObject
         foreach (var chip in TypeChips.Where(c => !counts.ContainsKey(c.Type)).ToList()) TypeChips.Remove(chip);
     }
 
-    // ── Filtering ─────────────────────────────────────────────────────────────
+    // â”€â”€ Filtering â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public void RefreshFilter()
     {
@@ -363,7 +363,7 @@ public sealed partial class ScanViewModel : ObservableObject
         return Search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(t => hay.Contains(t, StringComparison.OrdinalIgnoreCase));
     }
 
-    // ── Files ─────────────────────────────────────────────────────────────────
+    // â”€â”€ Files â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public List<HostResult> RowsForExport(bool visibleOnly) =>
         (visibleOnly ? View.Cast<HostResult>() : _byIp.Values.Concat(ShowDead ? _dead : []).OrderBy(h => h.IpValue)).ToList();
@@ -382,6 +382,45 @@ public sealed partial class ScanViewModel : ObservableObject
         try { Drain(); } finally { Settings.TrackNewDevices = keepNew; }
         Status = $"Opened a scan saved {file.Saved:g}: {AliveCount} live devices.";
     }
+
+    /// <summary>
+    /// Merges a report from Angry IP Scanner, Advanced IP Scanner or any CSV with an IP column into the results:
+    /// devices already found gain whatever the report adds, the rest are added, and every device is re-identified.
+    /// </summary>
+    public void ImportReport(string path)
+    {
+        var report = ReportImport.Load(path);
+        int merged = 0, added = 0, conflicts = 0;
+        foreach (var h in report.Hosts)
+        {
+            HostResult target;
+            var old = _byIp.GetValueOrDefault(h.IpValue) ?? _dead.Find(d => d.IpValue == h.IpValue);
+            if (old != null)
+            {
+                old.PropertyChanged -= OnHostChanged;
+                ReportImport.MergeInto(old, h);
+                target = old; merged++;
+                if (old.Conflict != null) conflicts++;
+            }
+            else
+            {
+                h.Subnet = System.IO.Path.GetFileName(path);
+                target = h; added++;
+            }
+            Scanner.Identify(target);
+            _incoming.Enqueue(target);
+        }
+        var keepNew = Settings.TrackNewDevices;
+        Settings.TrackNewDevices = false; // an old report shouldn't change device history
+        try { Drain(); } finally { Settings.TrackNewDevices = keepNew; }
+        RefreshFilter();
+        Status = $"Imported {report.Hosts.Count} device(s) from the {report.Source}: {merged} merged with these results, {added} added" +
+                 (conflicts > 0 ? $" Â· {conflicts} with a different MAC (see the details panel)" : "") + ".";
+    }
+
+    /// <summary>Other live devices answering with the same MAC address (routers with several interfaces, proxies, or a conflict).</summary>
+    public List<HostResult> SameMac(HostResult h) =>
+        h.MacValue is null ? [] : _byIp.Values.Where(x => x != h && x.MacValue == h.MacValue).OrderBy(x => x.IpValue).ToList();
 
     public KnownDevices Known => _known;
     public List<KnownDevices.Device> MissingDevices { get; private set; } = [];
