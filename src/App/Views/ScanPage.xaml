@@ -1,0 +1,326 @@
+<UserControl x:Class="MultiNetScanner.Views.ScanPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+>
+    <Grid Margin="20,16,20,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ═══ What to scan ═══ -->
+        <Border Style="{StaticResource Card}" Padding="14,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <DockPanel Margin="0,0,16,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6" LastChildFill="False">
+                        <TextBlock Text="Networks to scan" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Muted}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                   Text="One per line or comma-separated: 192.168.1.0/24 · 10.0.0.1-200 · 172.16.*.* · server01"/>
+                        <Button x:Name="FavoritesButton" DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Click="Favorites_Click" ToolTip="Saved target lists">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE734;" FontSize="13"/>
+                                <TextBlock Text="Favorites" Margin="6,0,4,0"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="NetworksButton" DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Click="Networks_Click" Margin="0,0,4,0"
+                                ToolTip="Add a network this PC is connected to">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE839;" FontSize="13"/>
+                                <TextBlock Text="My networks" Margin="6,0,4,0"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10"/>
+                            </StackPanel>
+                        </Button>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding TargetsInfo}" Style="{StaticResource Muted}" Margin="2,5,0,0"/>
+                    <TextBox x:Name="TargetsBox" Text="{Binding Targets, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                             FontFamily="Cascadia Mono, Consolas" FontSize="13" MinHeight="62" MaxHeight="120" VerticalScrollBarVisibility="Auto"
+                             IsEnabled="{Binding IsIdle}"/>
+                </DockPanel>
+
+                <StackPanel Grid.Column="1" Width="300">
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Profile" VerticalAlignment="Center" Margin="0,0,10,0" Width="48"/>
+                        <ComboBox x:Name="ProfileBox" Grid.Column="1" SelectedItem="{Binding Profile}" IsEnabled="{Binding IsIdle}"
+                                  ToolTip="Fast: quick ports, short timeouts. Standard: the usual. Deep: 140+ ports, packet loss, longer waits. Custom: your own settings."/>
+                    </Grid>
+                    <Grid Margin="0,0,0,10" ToolTip="Scan agents work on this many addresses at the same time, spread over all CPU cores. More agents = faster on big ranges. The scanner keeps pings and ARP within safe limits, so a high number never floods your network.">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Agents" VerticalAlignment="Center" Margin="0,0,10,0" Width="48"/>
+                        <Slider Grid.Column="1" Minimum="1" Maximum="1024" Value="{Binding Agents}" IsSnapToTickEnabled="False"
+                                SmallChange="8" LargeChange="64" VerticalAlignment="Center" IsEnabled="{Binding IsIdle}"/>
+                        <TextBox Grid.Column="2" Width="58" Margin="8,0,0,0" Text="{Binding Agents, UpdateSourceTrigger=LostFocus}" TextAlignment="Right" IsEnabled="{Binding IsIdle}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" Visibility="{Binding IsIdle, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="White"/>
+                                <TextBlock Text="Scan" Margin="8,0,0,0" FontSize="14"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding StopCommand}" Background="{StaticResource DangerBrush}"
+                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" Foreground="White"/>
+                                <TextBlock Text="Stop" Margin="8,0,0,0" FontSize="14"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1" Margin="8,0,0,0" Padding="14,9" Command="{Binding PauseResumeCommand}" IsEnabled="{Binding IsScanning}"
+                                ToolTip="Pause or resume the scan">
+                            <Grid>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE769;" Visibility="{Binding IsPaused, Converter={StaticResource InvBoolToVis}}"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Visibility="{Binding IsPaused, Converter={StaticResource BoolToVis}}"/>
+                            </Grid>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ═══ Filter bar ═══ -->
+        <Grid Grid.Row="1" Margin="0,12,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid>
+                <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="30,6,8,6"
+                         ToolTip="Search IPs, names, MACs, makers, types, ports, comments… (Ctrl+F)"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Margin="10,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="13"/>
+                <TextBlock Text="Search devices" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Visibility="{Binding Search, Converter={StaticResource EmptyToVis}}"/>
+            </Grid>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="Live"
+                             IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Live}"/>
+                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5"
+                             IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=New}">
+                    <TextBlock><Run Text="New "/><Run Text="{Binding NewCount, Mode=OneWay}" Foreground="{StaticResource NewBrush}" FontWeight="SemiBold"/></TextBlock>
+                </RadioButton>
+                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="Open ports"
+                             IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Ports}"/>
+                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="Web pages"
+                             IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Web}"/>
+                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="Shared folders"
+                             IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Shares}"/>
+                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="All addresses"
+                             IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=All}" Checked="ShowAll_Checked"
+                             ToolTip="Also list addresses that didn't answer"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,10,0">
+                    <Run Text="{Binding VisibleCount, Mode=OneWay}"/><Run Text=" shown · "/><Run Text="{Binding AliveCount, Mode=OneWay}"/><Run Text=" live"/>
+                </TextBlock>
+                <Button Style="{StaticResource SubtleButton}" Click="Columns_Click" ToolTip="Choose columns">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE71D;"/>
+                </Button>
+                <Button Style="{StaticResource SubtleButton}" Click="Export_Click" ToolTip="Export what's shown (Ctrl+E)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="13"/>
+                        <TextBlock Text="Export" Margin="6,0,0,0"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ═══ Device-type chips ═══ -->
+        <ItemsControl Grid.Row="2" ItemsSource="{Binding TypeChips}" Margin="0,2,0,4">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ToggleButton Style="{StaticResource Chip}" IsChecked="{Binding IsChecked}" ToolTip="Show only this kind of device">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding Name}"/>
+                            <TextBlock Text="{Binding Count}" Margin="6,0,0,0" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ToggleButton>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- ═══ Results + details ═══ -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="SplitterCol" Width="Auto"/>
+                <ColumnDefinition x:Name="DetailsCol" Width="380" MinWidth="0"/>
+            </Grid.ColumnDefinitions>
+
+            <DataGrid x:Name="Grid" ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False"
+                      IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="None"
+                      CanUserReorderColumns="True" CanUserResizeColumns="True" CanUserSortColumns="True" RowHeight="32"
+                      EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling" MouseDoubleClick="Grid_DoubleClick"
+                      ContextMenuOpening="Grid_ContextMenuOpening" BorderThickness="1">
+                <DataGrid.CellStyle><StaticResource ResourceKey="CenteredCell"/></DataGrid.CellStyle>
+                <DataGrid.ContextMenu>
+                    <ContextMenu x:Name="RowMenu"/>
+                </DataGrid.ContextMenu>
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                        <EventSetter Event="ContextMenuOpening" Handler="Header_ContextMenuOpening"/>
+                        <Setter Property="ContextMenu"><Setter.Value><ContextMenu/></Setter.Value></Setter>
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="" Width="34" CanUserResize="False" SortMemberPath="IsAlive">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Grid ToolTip="{Binding DeviceTypeName}">
+                                    <TextBlock Text="{Binding DeviceGlyph}" HorizontalAlignment="Center" FontSize="15">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsAlive}" Value="False">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="IP address" Width="128" SortMemberPath="SortKey">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Ip}" FontFamily="Cascadia Mono, Consolas"/>
+                                    <Border Background="{StaticResource NewBrush}" CornerRadius="3" Padding="4,0" Margin="6,0,0,0"
+                                            Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}" ToolTip="Never seen on this network before">
+                                        <TextBlock Text="NEW" FontSize="9" FontWeight="Bold" Foreground="Black"/>
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="190"/>
+                    <DataGridTemplateColumn Header="Device type" Width="170" SortMemberPath="DeviceTypeName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding DeviceTypeName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.ToolTip>
+                                        <TextBlock><Run Text="{Binding DeviceConfidence, Mode=OneWay}"/><Run Text=" confidence: "/><Run Text="{Binding DeviceReason, Mode=OneWay}"/></TextBlock>
+                                    </TextBlock.ToolTip>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="MAC address" Binding="{Binding Mac}" Width="170" FontFamily="Cascadia Mono, Consolas"/>
+                    <DataGridTextColumn Header="Maker" Binding="{Binding Vendor}" Width="200"/>
+                    <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="170"/>
+                    <DataGridTextColumn Header="Ping" Binding="{Binding PingText}" Width="64" SortMemberPath="PingMs"/>
+                    <DataGridTextColumn Header="TTL" Binding="{Binding Ttl}" Width="50"/>
+                    <DataGridTextColumn Header="OS" Binding="{Binding OsGuess}" Width="140"/>
+                    <DataGridTextColumn Header="Open ports" Binding="{Binding OpenPortsText}" Width="150"/>
+                    <DataGridTextColumn Header="Filtered" Binding="{Binding FilteredPortsText}" Width="120"/>
+                    <DataGridTextColumn Header="Services" Binding="{Binding ServicesText}" Width="170"/>
+                    <DataGridTextColumn Header="Web" Binding="{Binding WebText}" Width="170"/>
+                    <DataGridTextColumn Header="Shares" Binding="{Binding SharesText}" Width="140"/>
+                    <DataGridTextColumn Header="Workgroup" Binding="{Binding Workgroup}" Width="110"/>
+                    <DataGridTextColumn Header="User" Binding="{Binding LoggedOnUser}" Width="120"/>
+                    <DataGridTextColumn Header="Subnet" Binding="{Binding Subnet}" Width="130"/>
+                    <DataGridTextColumn Header="Found by" Binding="{Binding FoundByText}" Width="110"/>
+                    <DataGridTextColumn Header="Comment" Binding="{Binding Comment}" Width="240"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Empty state -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="0,0,0,40"
+                        Visibility="{Binding AliveCount, Converter={StaticResource ZeroToVis}}">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" FontSize="42" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" Opacity="0.7"/>
+                <TextBlock Text="No devices yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
+                <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" FontSize="13"
+                           Text="Press Scan (F5). Every subnet in the list is scanned at the same time."/>
+            </StackPanel>
+
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent" x:Name="Splitter"/>
+
+            <!-- ═══ Details ═══ -->
+            <Border Grid.Column="2" x:Name="DetailsPane" Style="{StaticResource Card}" Padding="0">
+                <Grid>
+                    <TextBlock Style="{StaticResource Muted}" Text="Select a device to see everything found about it." Margin="16"
+                               Visibility="{Binding HasSelection, Converter={StaticResource InvBoolToVis}}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Margin="16,14" DataContext="{Binding Selected}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="10" Background="{StaticResource BrandGradient}" Margin="0,0,12,0">
+                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding DeviceGlyph}" Foreground="White" FontSize="22" HorizontalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{Binding Name}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Name}" Value="">
+                                                        <Setter Property="Text" Value="{Binding Ip}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                        <Run Text="{Binding DeviceTypeName, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Ip, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Margin="0,10,0,0" Padding="10,7" CornerRadius="6" Background="{StaticResource BrandSoftBrush}"
+                                    Visibility="{Binding DeviceReason, Converter={StaticResource NotEmptyToVis}}">
+                                <TextBlock TextWrapping="Wrap" FontSize="12">
+                                    <Run Text="{Binding DeviceConfidence, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" confidence. "/><Run Text="{Binding DeviceReason, Mode=OneWay}"/>
+                                </TextBlock>
+                            </Border>
+
+                            <!-- Actions -->
+                            <ItemsControl x:Name="ActionsList" Margin="0,10,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+
+                            <TextBlock Text="IDENTITY" Style="{StaticResource NavHeader}" Margin="0,14,0,2"/>
+                            <Grid x:Name="IdentityGrid"/>
+                            <TextBlock Text="NETWORK" Style="{StaticResource NavHeader}" Margin="0,12,0,2"/>
+                            <Grid x:Name="NetworkGrid"/>
+                            <TextBlock Text="SERVICES" Style="{StaticResource NavHeader}" Margin="0,12,0,2"/>
+                            <Grid x:Name="ServicesGrid"/>
+                            <TextBlock Text="DEVICE REPORTS" Style="{StaticResource NavHeader}" Margin="0,12,0,2" x:Name="ReportsHeader"/>
+                            <Grid x:Name="ReportsGrid"/>
+
+                            <TextBlock Text="COMMENT" Style="{StaticResource NavHeader}" Margin="0,12,0,4"/>
+                            <TextBox Text="{Binding Comment, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54"
+                                     ToolTip="Saved on this PC and shown again whenever this device is found"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

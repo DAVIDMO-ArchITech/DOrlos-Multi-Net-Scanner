@@ -1,0 +1,365 @@
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using Microsoft.Win32;
+using MultiNetScanner.Services;
+using MultiNetScanner.ViewModels;
+
+namespace MultiNetScanner.Views;
+
+public partial class ScanPage : UserControl
+{
+    private readonly ScanViewModel _vm;
+    private AppSettings Settings => AppSettings.Current;
+
+    public ScanPage(ScanViewModel vm)
+    {
+        InitializeComponent();
+        _vm = vm;
+        DataContext = vm;
+        ProfileBox.ItemsSource = ScanViewModel.Profiles;
+        ApplyColumnVisibility();
+        ShowDetails(Settings.ShowDetails);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScanViewModel.Selected)) BuildDetails(vm.Selected);
+        };
+        InputBindings.Add(new KeyBinding(new RelayCommand(() => { SearchBox.Focus(); SearchBox.SelectAll(); }), Key.F, ModifierKeys.Control));
+        InputBindings.Add(new KeyBinding(new RelayCommand(() => Copy(Selection().Select(h => h.Ip))), Key.C, ModifierKeys.Control));
+    }
+
+    private Window? Owner => Window.GetWindow(this);
+
+    private List<HostResult> Selection() =>
+        Grid.SelectedItems.OfType<HostResult>().OrderBy(h => h.IpValue).ToList() is { Count: > 0 } list ? list
+        : _vm.Selected is { } s ? [s] : [];
+
+    // ── Details panel ─────────────────────────────────────────────────────────
+
+    public void ShowDetails(bool show)
+    {
+        DetailsPane.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Splitter.Visibility = DetailsPane.Visibility;
+        DetailsCol.Width = show ? new GridLength(380) : new GridLength(0);
+    }
+
+    private void BuildDetails(HostResult? h)
+    {
+        ActionsList.Items.Clear();
+        foreach (var g in new[] { IdentityGrid, NetworkGrid, ServicesGrid, ReportsGrid }) { g.Children.Clear(); g.RowDefinitions.Clear(); g.ColumnDefinitions.Clear(); }
+        if (h == null) return;
+
+        foreach (var o in Settings.Openers.Where(o => o.AppliesTo(h)).Take(6))
+            ActionsList.Items.Add(ActionButton(OpenerGlyph(o), o.Name, () => RunOpener(o, h)));
+        if (h.MacValue != null) ActionsList.Items.Add(ActionButton("", "Wake up", () => _ = WakeAsync([h])));
+        ActionsList.Items.Add(ActionButton("", "Rescan", () => _ = _vm.RescanAsync([h])));
+        ActionsList.Items.Add(ActionButton("", "Copy details", () => Copy([Exporter.Render([h], ExportFormat.Text, h.Ip)])));
+
+        Rows(IdentityGrid,
+            ("Name", h.Name), ("Device type", h.DeviceTypeName.Length > 0 ? $"{h.DeviceTypeName} ({h.DeviceConfidence} confidence)" : null),
+            ("Maker", h.Vendor), ("Maker's country", h.VendorCountry), ("Model", h.Model.Length > 0 ? h.Model : null),
+            ("Operating system", h.OsGuess), ("DNS name", h.DnsName), ("Windows name", h.NetBiosName), ("Bonjour name", h.MdnsName),
+            ("Workgroup / domain", h.Workgroup), ("Logged-on user", h.LoggedOnUser),
+            ("Seen before", h.IsAlive && Settings.TrackNewDevices ? (h.IsNew ? "No: new on this network" : "Yes") : null));
+        Rows(NetworkGrid,
+            ("IP address", h.Ip), ("MAC address", h.Mac is null ? null : h.Mac + (h.RandomizedMac ? "  (private, randomized by the device)" : "") + $"  · via {h.MacSource}"),
+            ("Ping", h.PingMs is null ? (h.IsAlive ? "No reply (found another way)" : null) : $"{h.PingText}  ·  TTL {h.Ttl}"),
+            ("Packet loss", h.PingsSent > 1 ? $"{h.PacketLoss:0}% ({h.PingsSent - h.PingsReceived} of {h.PingsSent} lost)" : null),
+            ("Found by", h.FoundByText), ("Target", h.Subnet), ("Scan time", h.ScanMs > 0 ? $"{h.ScanMs:N0} ms at {h.ScannedAt:T}" : null),
+            ("Gateway", h.IsGateway ? "Yes: this is the router for this network" : null));
+        Rows(ServicesGrid,
+            ("Open ports", h.OpenPorts.Count > 0 ? string.Join(", ", h.OpenPorts.Select(PortCatalog.Describe)) : (h.IsAlive ? "None of the scanned ports" : null)),
+            ("Filtered ports", h.FilteredPorts.Count > 0 ? h.FilteredPortsText : null),
+            ("Web pages", h.Web.Count > 0 ? string.Join("\n", h.Web.Select(w => $"{w.Url}  {w.Title ?? ""}  [{w.Server ?? $"HTTP {w.Status}"}]" + (w.CertSubject != null ? $"  cert: {w.CertSubject}" : ""))) : null),
+            ("Greetings", h.Banners.Count > 0 ? string.Join("\n", h.Banners.Select(b => $"{b.Key}: {b.Value}")) : null),
+            ("Shared folders", h.Shares.Count > 0 ? string.Join(", ", h.Shares) : null));
+        Rows(ReportsGrid,
+            ("SNMP name", h.Snmp?.Name), ("SNMP says", h.Snmp?.Description), ("SNMP location", h.Snmp?.Location), ("SNMP contact", h.Snmp?.Contact),
+            ("UPnP name", h.Upnp?.FriendlyName), ("UPnP maker", h.Upnp?.Manufacturer),
+            ("UPnP model", h.Upnp?.Model is null ? null : $"{h.Upnp.Model} {h.Upnp.ModelNumber}".Trim()), ("UPnP type", h.Upnp?.DeviceType),
+            ("UPnP server", h.Upnp?.Server));
+        ReportsHeader.Visibility = ReportsGrid.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static void Rows(Grid g, params (string Label, string? Value)[] rows)
+    {
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(118) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        foreach (var (label, value) in rows)
+        {
+            if (string.IsNullOrWhiteSpace(value)) continue;
+            int r = g.RowDefinitions.Count;
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var l = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap };
+            l.SetResourceReference(StyleProperty, "DetailLabel");
+            var v = new TextBox { Text = value };
+            v.SetResourceReference(StyleProperty, "DetailValue");
+            System.Windows.Controls.Grid.SetRow(l, r); System.Windows.Controls.Grid.SetRow(v, r); System.Windows.Controls.Grid.SetColumn(v, 1);
+            g.Children.Add(l); g.Children.Add(v);
+        }
+    }
+
+    private Button ActionButton(string glyph, string text, Action click)
+    {
+        var b = new Button { Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(10, 5, 10, 5) };
+        var p = new StackPanel { Orientation = Orientation.Horizontal };
+        var icon = new TextBlock { Text = glyph, FontSize = 13, Margin = new Thickness(0, 0, 6, 0) };
+        icon.SetResourceReference(StyleProperty, "Icon");
+        p.Children.Add(icon);
+        p.Children.Add(new TextBlock { Text = text });
+        b.Content = p;
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    private static string OpenerGlyph(Opener o) =>
+        o.Command.StartsWith("http") ? "" : o.Command.StartsWith("explorer") ? "" : o.Command.StartsWith("mstsc") ? ""
+        : o.InTerminal ? "" : "";
+
+    // ── Actions ───────────────────────────────────────────────────────────────
+
+    private void RunOpener(Opener o, HostResult h)
+    {
+        try { o.Run(h); }
+        catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't run “{o.Name}”:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private async Task WakeAsync(IReadOnlyList<HostResult> hosts)
+    {
+        int n = 0;
+        foreach (var h in hosts.Where(h => h.MacValue != null)) { await WakeOnLan.SendAsync(h.MacValue!.Value, h.IpValue); n++; }
+        _vm.Status = n == 0 ? "No MAC address known for that device, so it can't be woken." : $"Wake-on-LAN sent to {n} device(s). It can take a minute to start.";
+    }
+
+    private async Task PowerAsync(IReadOnlyList<HostResult> hosts, bool restart)
+    {
+        var choice = PowerDialog.Ask(Owner, hosts, restart);
+        if (choice == null) return;
+        var results = new List<string>();
+        foreach (var h in hosts)
+        {
+            var (ok, msg) = await RemotePower.RunAsync(h.Ip, restart, choice.DelaySeconds, choice.Force, choice.Message);
+            results.Add($"{h.Ip}: {msg}");
+        }
+        MessageBox.Show(Owner, string.Join("\n", results), App.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void Copy(IEnumerable<string?> lines)
+    {
+        var text = string.Join(Environment.NewLine, lines.Where(l => !string.IsNullOrEmpty(l)));
+        if (text.Length == 0) return;
+        try { Clipboard.SetText(text); _vm.Status = "Copied."; } catch { }
+    }
+
+    private void Grid_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(Grid, d) is DataGridRow row && row.Item is HostResult h)
+        {
+            var o = Settings.Openers.FirstOrDefault(o => o.AppliesTo(h) && !string.IsNullOrEmpty(o.RequiresPorts));
+            if (o != null) RunOpener(o, h);
+            else if (!Settings.ShowDetails) { Settings.ShowDetails = true; ShowDetails(true); }
+        }
+    }
+
+    private void Grid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var hosts = Selection();
+        RowMenu.Items.Clear();
+        if (hosts.Count == 0) { e.Handled = true; return; }
+        var h = hosts[0];
+        if (hosts.Count == 1)
+        {
+            foreach (var o in Settings.Openers.Where(o => o.AppliesTo(h)))
+                RowMenu.Items.Add(Item(o.Name, OpenerGlyph(o), () => RunOpener(o, h)));
+            RowMenu.Items.Add(new Separator());
+        }
+        RowMenu.Items.Add(Item(hosts.Count == 1 ? "Rescan" : $"Rescan {hosts.Count} devices", "", () => _ = _vm.RescanAsync(hosts), _vm.IsIdle));
+        RowMenu.Items.Add(Item("Wake up (Wake-on-LAN)", "", () => _ = WakeAsync(hosts), hosts.Any(x => x.MacValue != null)));
+        var copy = Item("Copy", "", null);
+        copy.Items.Add(Item("IP address", null, () => Copy(hosts.Select(x => x.Ip))));
+        copy.Items.Add(Item("MAC address", null, () => Copy(hosts.Select(x => x.Mac))));
+        copy.Items.Add(Item("Name", null, () => Copy(hosts.Select(x => x.Name))));
+        copy.Items.Add(Item("IP and name", null, () => Copy(hosts.Select(x => $"{x.Ip}\t{x.Name}"))));
+        copy.Items.Add(Item("Everything (as text)", null, () => Copy([Exporter.Render(hosts, ExportFormat.Text, "Devices")])));
+        copy.Items.Add(Item("Everything (for Excel)", null, () => Copy([Exporter.Render(hosts, ExportFormat.Tsv, "Devices")])));
+        RowMenu.Items.Add(copy);
+        RowMenu.Items.Add(Item("Add a comment…", "", () =>
+        {
+            var text = InputDialog.Ask(Owner, "Comment", $"Comment for {(hosts.Count == 1 ? (h.Name.Length > 0 ? h.Name : h.Ip) : $"{hosts.Count} devices")}:", h.Comment ?? "", "Save");
+            if (text != null) foreach (var x in hosts) x.Comment = text;
+        }));
+        RowMenu.Items.Add(Item("Add to the scan list", "", () => { foreach (var x in hosts) _vm.AddTarget(x.Ip); }));
+        RowMenu.Items.Add(new Separator());
+        var power = Item("Remote power", "", null);
+        bool windows = hosts.All(x => x.OpenPorts.Contains(445) || x.OpenPorts.Contains(135));
+        power.Items.Add(Item("Restart…", "", () => _ = PowerAsync(hosts, true), windows));
+        power.Items.Add(Item("Shut down…", "", () => _ = PowerAsync(hosts, false), windows));
+        power.Items.Add(Item("Cancel a pending shutdown", null, async () => { foreach (var x in hosts) await RemotePower.AbortAsync(x.Ip); _vm.Status = "Cancel sent."; }, windows));
+        if (!windows) power.ToolTip = "Only for Windows PCs with file sharing (port 445 or 135 open)";
+        RowMenu.Items.Add(power);
+    }
+
+    private static MenuItem Item(string header, string? glyph, Action? click, bool enabled = true)
+    {
+        var m = new MenuItem { Header = header, IsEnabled = enabled };
+        if (glyph != null)
+        {
+            var icon = new TextBlock { Text = glyph };
+            icon.SetResourceReference(StyleProperty, "Icon");
+            m.Icon = icon;
+        }
+        if (click != null) m.Click += (_, _) => click();
+        return m;
+    }
+
+    // ── Target helpers ────────────────────────────────────────────────────────
+
+    private void Networks_Click(object sender, RoutedEventArgs e)
+    {
+        _vm.RefreshNetworks();
+        var menu = new ContextMenu { PlacementTarget = NetworksButton, Placement = PlacementMode.Bottom };
+        foreach (var n in _vm.Networks)
+        {
+            var target = LocalNetworks.SuggestedTarget(n);
+            var m = Item($"{target}   {n.AdapterName}{(n.IsVirtual ? " (virtual)" : "")}", n.IsWireless ? "" : "", () => _vm.AddTarget(target));
+            m.ToolTip = $"{n.Description}\nThis PC: {IpUtil.ToText(n.Address)}" + (n.Gateway != 0 ? $"\nRouter: {IpUtil.ToText(n.Gateway)}" : "");
+            menu.Items.Add(m);
+        }
+        if (_vm.Networks.Count == 0) menu.Items.Add(Item("No connected networks found", null, null, false));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Scan all my real networks", "", () =>
+            _vm.Targets = string.Join(Environment.NewLine, _vm.Networks.Where(n => !n.IsVirtual).Select(LocalNetworks.SuggestedTarget).Distinct())));
+        menu.Items.Add(Item("Clear the list", "", () => _vm.Targets = ""));
+        menu.IsOpen = true;
+    }
+
+    private void Favorites_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = FavoritesButton, Placement = PlacementMode.Bottom };
+        foreach (var f in Settings.Favorites)
+        {
+            var m = Item(f.Name, "", () => _vm.Targets = f.Targets);
+            m.ToolTip = f.Targets;
+            menu.Items.Add(m);
+        }
+        if (Settings.Favorites.Count > 0) menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Save this list as a favorite…", "", () =>
+        {
+            var name = InputDialog.Ask(Owner, "Save favorite", "Name for this list of networks:", Settings.Favorites.Count == 0 ? "Office" : "", "Save");
+            if (name == null) return;
+            Settings.Favorites.RemoveAll(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            Settings.Favorites.Add(new Favorite { Name = name, Targets = _vm.Targets });
+            Settings.Save();
+        }, _vm.Targets.Trim().Length > 0));
+        if (Settings.Favorites.Count > 0)
+        {
+            var del = Item("Delete a favorite", "", null);
+            foreach (var f in Settings.Favorites.ToList())
+                del.Items.Add(Item(f.Name, null, () => { Settings.Favorites.Remove(f); Settings.Save(); }));
+            menu.Items.Add(del);
+        }
+        menu.IsOpen = true;
+    }
+
+    private void ShowAll_Checked(object sender, RoutedEventArgs e) => _vm.ShowDead = true;
+
+    // ── Columns ───────────────────────────────────────────────────────────────
+
+    private void ApplyColumnVisibility()
+    {
+        foreach (var c in Grid.Columns)
+            if (c.Header is string name && name.Length > 0)
+                c.Visibility = Settings.HiddenColumns.Contains(name) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private ContextMenu ColumnsMenu()
+    {
+        var menu = new ContextMenu();
+        foreach (var c in Grid.Columns)
+        {
+            if (c.Header is not string name || name.Length == 0) continue;
+            var m = new MenuItem { Header = name, IsCheckable = true, IsChecked = c.Visibility == Visibility.Visible, StaysOpenOnClick = true };
+            m.Click += (_, _) =>
+            {
+                c.Visibility = m.IsChecked ? Visibility.Visible : Visibility.Collapsed;
+                Settings.HiddenColumns.Remove(name);
+                if (!m.IsChecked) Settings.HiddenColumns.Add(name);
+                Settings.Save();
+            };
+            menu.Items.Add(m);
+        }
+        return menu;
+    }
+
+    private void Columns_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = ColumnsMenu();
+        menu.PlacementTarget = (UIElement)sender;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void Header_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is DataGridColumnHeader h) h.ContextMenu = ColumnsMenu();
+    }
+
+    // ── Files ─────────────────────────────────────────────────────────────────
+
+    private void Export_Click(object sender, RoutedEventArgs e) => Export();
+
+    public void Export()
+    {
+        var rows = _vm.RowsForExport(visibleOnly: true);
+        if (rows.Count == 0) { _vm.Status = "Nothing to export yet."; return; }
+        var dlg = new SaveFileDialog
+        {
+            Title = $"Export {rows.Count} device(s)",
+            FileName = $"Network scan {DateTime.Now:yyyy-MM-dd HHmm}",
+            Filter = string.Join("|", Exporter.Formats.Select(f => $"{f.Name} (*.{f.Ext})|*.{f.Ext}")),
+            InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if (dlg.ShowDialog(Owner) != true) return;
+        var fmt = Exporter.Formats[Math.Clamp(dlg.FilterIndex - 1, 0, Exporter.Formats.Length - 1)].Format;
+        try
+        {
+            Exporter.Export(dlg.FileName, rows, fmt, $"Network scan · {_vm.Targets.Replace(Environment.NewLine, ", ")}");
+            Settings.LastFolder = Path.GetDirectoryName(dlg.FileName) ?? "";
+            _vm.Status = $"Exported {rows.Count} device(s) to {dlg.FileName}";
+            if (fmt == ExportFormat.Html) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
+        }
+        catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't export:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    public void SaveScan()
+    {
+        if (!_vm.HasResults) { _vm.Status = "Nothing to save yet."; return; }
+        var dlg = new SaveFileDialog
+        {
+            Title = "Save this scan", Filter = "Multi-Net scan (*.mnscan)|*.mnscan", FileName = $"Network scan {DateTime.Now:yyyy-MM-dd HHmm}",
+            InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if (dlg.ShowDialog(Owner) != true) return;
+        try { _vm.SaveScan(dlg.FileName); Settings.LastFolder = Path.GetDirectoryName(dlg.FileName) ?? ""; _vm.Status = $"Saved to {dlg.FileName}"; }
+        catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't save:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    public void OpenScan(string? path = null)
+    {
+        if (path == null)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Open a saved scan", Filter = "Multi-Net scan (*.mnscan)|*.mnscan|All files|*.*",
+                InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            };
+            if (dlg.ShowDialog(Owner) != true) return;
+            path = dlg.FileName;
+        }
+        try { _vm.OpenScan(path); }
+        catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't open that file:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+}

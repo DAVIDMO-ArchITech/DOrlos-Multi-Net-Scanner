@@ -1,0 +1,188 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Xml.Linq;
+
+namespace MultiNetScanner.Core;
+
+public enum ExportFormat { Csv, Tsv, Html, Xml, Json, Text, IpList, IpPortList }
+
+/// <summary>Writes scan results in every format people ask for.</summary>
+public static class Exporter
+{
+    public static readonly (ExportFormat Format, string Name, string Ext)[] Formats =
+    [
+        (ExportFormat.Csv, "CSV spreadsheet (Excel)", "csv"),
+        (ExportFormat.Tsv, "Tab-separated text", "tsv"),
+        (ExportFormat.Html, "HTML report", "html"),
+        (ExportFormat.Xml, "XML", "xml"),
+        (ExportFormat.Json, "JSON", "json"),
+        (ExportFormat.Text, "Plain text", "txt"),
+        (ExportFormat.IpList, "IP list (one per line)", "txt"),
+        (ExportFormat.IpPortList, "IP:port list", "txt"),
+    ];
+
+    private static readonly (string Header, Func<HostResult, string?> Value)[] Columns =
+    [
+        ("IP", h => h.Ip),
+        ("Status", h => h.IsAlive ? "Alive" : "Dead"),
+        ("Name", h => h.Name),
+        ("Device type", h => h.DeviceTypeName),
+        ("Confidence", h => h.DeviceConfidence),
+        ("Why", h => h.DeviceReason),
+        ("MAC", h => h.Mac),
+        ("Vendor", h => h.Vendor),
+        ("Vendor country", h => h.VendorCountry),
+        ("Model", h => h.Model),
+        ("OS guess", h => h.OsGuess),
+        ("Ping ms", h => h.PingMs?.ToString("0")),
+        ("TTL", h => h.Ttl?.ToString()),
+        ("Packet loss %", h => h.PacketLoss?.ToString("0")),
+        ("DNS name", h => h.DnsName),
+        ("NetBIOS name", h => h.NetBiosName),
+        ("Workgroup", h => h.Workgroup),
+        ("Logged-on user", h => h.LoggedOnUser),
+        ("Bonjour name", h => h.MdnsName),
+        ("Open ports", h => h.OpenPortsText),
+        ("Filtered ports", h => h.FilteredPortsText),
+        ("Services", h => h.ServicesText),
+        ("Web", h => h.WebText),
+        ("Shares", h => h.SharesText),
+        ("SNMP name", h => h.Snmp?.Name),
+        ("SNMP description", h => h.Snmp?.Description),
+        ("SNMP location", h => h.Snmp?.Location),
+        ("UPnP name", h => h.Upnp?.FriendlyName),
+        ("UPnP model", h => h.Upnp is { } u ? $"{u.Manufacturer} {u.Model} {u.ModelNumber}".Trim() : null),
+        ("Found by", h => string.Join(" + ", h.FoundBy)),
+        ("Subnet", h => h.Subnet),
+        ("New device", h => h.IsNew ? "Yes" : ""),
+        ("Comment", h => h.Comment),
+        ("Scanned", h => h.ScannedAt.ToString("yyyy-MM-dd HH:mm:ss")),
+    ];
+
+    public static void Export(string path, IReadOnlyList<HostResult> hosts, ExportFormat format, string title)
+    {
+        File.WriteAllText(path, Render(hosts, format, title), new UTF8Encoding(format is ExportFormat.Csv or ExportFormat.Tsv));
+    }
+
+    public static string Render(IReadOnlyList<HostResult> hosts, ExportFormat format, string title) => format switch
+    {
+        ExportFormat.Csv => Delimited(hosts, ','),
+        ExportFormat.Tsv => Delimited(hosts, '\t'),
+        ExportFormat.Html => Html(hosts, title),
+        ExportFormat.Xml => Xml(hosts, title),
+        ExportFormat.Json => Json(hosts),
+        ExportFormat.Text => Text(hosts, title),
+        ExportFormat.IpList => string.Join(Environment.NewLine, hosts.Select(h => h.Ip)) + Environment.NewLine,
+        ExportFormat.IpPortList => string.Join(Environment.NewLine, hosts.SelectMany(h => h.OpenPorts.Select(p => $"{h.Ip}:{p}"))) + Environment.NewLine,
+        _ => throw new ArgumentOutOfRangeException(nameof(format)),
+    };
+
+    private static string Delimited(IReadOnlyList<HostResult> hosts, char sep)
+    {
+        string Esc(string? s)
+        {
+            s ??= "";
+            if (sep == '\t') return s.Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ');
+            // Leading = + - @ would make Excel run the cell as a formula
+            if (s.Length > 0 && "=+-@".Contains(s[0])) s = "'" + s;
+            return s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{s.Replace("\"", "\"\"")}\"" : s;
+        }
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Join(sep, Columns.Select(c => Esc(c.Header))));
+        foreach (var h in hosts) sb.AppendLine(string.Join(sep, Columns.Select(c => Esc(c.Value(h)))));
+        return sb.ToString();
+    }
+
+    private static string Text(IReadOnlyList<HostResult> hosts, string title)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine(title);
+        sb.AppendLine(new string('=', title.Length));
+        foreach (var h in hosts)
+        {
+            sb.AppendLine();
+            sb.AppendLine($"{h.Ip}  {h.Name}  [{(h.IsAlive ? "alive" : "dead")}]");
+            foreach (var (header, value) in Columns.Skip(2))
+            {
+                var v = value(h);
+                if (!string.IsNullOrWhiteSpace(v)) sb.AppendLine($"  {header,-18} {v}");
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static string Xml(IReadOnlyList<HostResult> hosts, string title)
+    {
+        static string Tag(string header) => new string(header.Where(char.IsLetterOrDigit).ToArray());
+        var doc = new XDocument(new XElement("scan",
+            new XAttribute("title", title), new XAttribute("generator", "D.Orlo's Multi-Net Scanner"), new XAttribute("date", DateTime.Now.ToString("s")),
+            hosts.Select(h => new XElement("host",
+                Columns.Select(c => (c.Header, V: c.Value(h))).Where(c => !string.IsNullOrEmpty(c.V)).Select(c => new XElement(Tag(c.Header), Clean(c.V!)))))));
+        return doc.Declaration + doc.ToString();
+    }
+
+    private static string Clean(string s) => new(s.Where(XmlConvertIsValid).ToArray());
+    private static bool XmlConvertIsValid(char c) => c == '\t' || c == '\n' || c == '\r' || c >= 0x20 && c != 0xFFFE && c != 0xFFFF;
+
+    public static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private static string Json(IReadOnlyList<HostResult> hosts) => JsonSerializer.Serialize(hosts, JsonOptions);
+
+    private static string Html(IReadOnlyList<HostResult> hosts, string title)
+    {
+        static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
+        var alive = hosts.Count(h => h.IsAlive);
+        var sb = new StringBuilder();
+        sb.Append($$"""
+            <!DOCTYPE html>
+            <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>{{E(title)}}</title>
+            <style>
+              :root { color-scheme: light dark; --brand:#0EA5E9; --line:color-mix(in srgb, currentColor 14%, transparent); }
+              body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; margin: 28px; }
+              h1 { font-size: 22px; margin: 0 0 4px; } .sub { opacity:.7; margin-bottom: 18px; }
+              .chips span { display:inline-block; padding:4px 10px; margin:0 6px 8px 0; border-radius:99px; background:color-mix(in srgb, var(--brand) 16%, transparent); }
+              table { border-collapse: collapse; width: 100%; } th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align: top; }
+              th { position: sticky; top: 0; background: Canvas; font-weight: 600; } tr:hover td { background: color-mix(in srgb, var(--brand) 7%, transparent); }
+              .dead { opacity:.5 } .mono { font-family: Consolas, monospace; white-space: nowrap; } .new { color: var(--brand); font-weight: 600; }
+              footer { margin-top: 18px; opacity: .6; font-size: 12px; }
+            </style></head><body>
+            <h1>{{E(title)}}</h1>
+            <div class="sub">{{alive}} live devices · {{hosts.Count}} addresses listed · {{DateTime.Now:f}}</div>
+            <div class="chips">
+            """);
+        foreach (var g in hosts.Where(h => h.IsAlive).GroupBy(h => h.DeviceTypeName.Length == 0 ? "Unknown" : h.DeviceTypeName).OrderByDescending(g => g.Count()))
+            sb.Append($"<span>{E(g.Key)}: {g.Count()}</span>");
+        sb.Append("</div><table><thead><tr><th>IP</th><th>Name</th><th>Type</th><th>MAC</th><th>Vendor</th><th>Ping</th><th>Open ports</th><th>Web / shares</th><th>Comment</th></tr></thead><tbody>");
+        foreach (var h in hosts)
+        {
+            sb.Append($"<tr class=\"{(h.IsAlive ? "" : "dead")}\"><td class=\"mono\">{E(h.Ip)}</td><td>{E(h.Name)}{(h.IsNew ? " <span class=\"new\">NEW</span>" : "")}</td>");
+            sb.Append($"<td>{E(h.DeviceTypeName)}</td><td class=\"mono\">{E(h.Mac)}</td><td>{E(h.Vendor)}</td><td>{E(h.PingText)}</td>");
+            sb.Append($"<td>{E(string.Join(", ", h.OpenPorts.Select(PortCatalog.Describe)))}</td><td>{E(string.Join(" · ", new[] { h.WebText, h.SharesText }.Where(s => s.Length > 0)))}</td><td>{E(h.Comment)}</td></tr>");
+        }
+        sb.Append("</tbody></table><footer>Made with D.Orlo's Multi-Net Scanner</footer></body></html>");
+        return sb.ToString();
+    }
+}
+
+/// <summary>A saved scan (.mnscan): reopen it later or compare against it.</summary>
+public sealed class ScanFile
+{
+    public string App { get; set; } = "D.Orlo's Multi-Net Scanner";
+    public int Version { get; set; } = 1;
+    public DateTime Saved { get; set; } = DateTime.Now;
+    public string Targets { get; set; } = "";
+    public List<HostResult> Hosts { get; set; } = new();
+
+    public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Exporter.JsonOptions));
+
+    public static ScanFile Load(string path) =>
+        JsonSerializer.Deserialize<ScanFile>(File.ReadAllText(path), Exporter.JsonOptions) ?? throw new InvalidDataException("Not a scan file.");
+}

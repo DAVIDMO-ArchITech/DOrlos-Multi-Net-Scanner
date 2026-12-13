@@ -1,0 +1,30 @@
+# Third-party notices
+
+D.Orlo's Multi-Net Scanner is MIT-licensed (see [LICENSE](LICENSE)). It includes or uses the following.
+
+## Software
+
+**CommunityToolkit.Mvvm** 8.4.2 (.NET Foundation and contributors), MIT License.
+https://github.com/CommunityToolkit/dotnet
+
+**.NET runtime and WPF** (Microsoft), MIT License, bundled in the self-contained release.
+https://github.com/dotnet/runtime · https://github.com/dotnet/wpf
+
+## MAC address data
+
+The built-in MAC vendor database (`src/Core/Data/oui.db`) is compiled from these public lists. Vendor names, prefixes and countries are factual registry data. The device-type labels, name clean-up and file format are this project's own.
+
+**IEEE Registration Authority.** Public listings of MA-L, MA-M, MA-S, IAB and CID assignments.
+https://standards.ieee.org/products-programs/regauth/
+
+**maclookup.app.** MAC address vendor database (CSV download).
+MAC address data provided by [maclookup.app](https://maclookup.app/).
+
+**Wireshark `manuf`.** The Wireshark project's manufacturer list.
+https://www.wireshark.org/tools/oui-lookup.html · Wireshark is distributed under GPL-2.0-or-later. Only factual prefix-to-name data is used from it, and no Wireshark code is included.
+
+The **Update from the internet** button (and `--update-mac-db`) downloads these same lists directly from their publishers.
+
+## Other projects
+
+Angry IP Scanner (GPL-2.0) and Advanced IP Scanner were used only as benchmarks and feature references. No code from either is included.

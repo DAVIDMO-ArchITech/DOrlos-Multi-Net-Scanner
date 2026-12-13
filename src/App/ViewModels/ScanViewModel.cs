@@ -1,0 +1,389 @@
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Data;
+using System.Windows.Threading;
+using MultiNetScanner.Services;
+
+namespace MultiNetScanner.ViewModels;
+
+/// <summary>A device-type filter chip with its live count.</summary>
+public sealed partial class TypeChip : ObservableObject
+{
+    public DeviceType Type { get; init; }
+    public string Name => Type == DeviceType.Unknown ? "Unidentified" : DeviceTypes.Name(Type);
+    public string Glyph => DeviceTypes.Glyph(Type);
+    [ObservableProperty] private int _count;
+    [ObservableProperty] private bool _isChecked;
+}
+
+public sealed partial class ScanViewModel : ObservableObject
+{
+    public AppSettings Settings => AppSettings.Current;
+
+    /// <summary>Rows in the grid: live devices (plus silent addresses when "show all" is on).</summary>
+    public ObservableCollection<HostResult> Hosts { get; } = new();
+    public ICollectionView View { get; }
+    public ObservableCollection<TypeChip> TypeChips { get; } = new();
+    public List<LocalNetwork> Networks { get; private set; } = LocalNetworks.Get();
+
+    private readonly Dictionary<uint, HostResult> _byIp = new();
+    private readonly List<HostResult> _dead = new();
+    private readonly ConcurrentQueue<HostResult> _incoming = new();
+    private readonly DispatcherTimer _drain;
+    private Scanner? _scanner;
+    private CancellationTokenSource? _cts;
+    private KnownDevices _known = KnownDevices.Load();
+    private bool _knownWasEmpty;
+    private ParsedTargets? _lastTargets;
+    private bool _suppressChipFilter;
+
+    [ObservableProperty] private string _targets;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanRescan))] private bool _isScanning;
+    [ObservableProperty] private bool _isPaused;
+    [ObservableProperty] private double _progress;
+    [ObservableProperty] private string _progressText = "";
+    [ObservableProperty] private string _status = "Ready. Pick your networks (or type any ranges) and press Scan.";
+    [ObservableProperty] private string _search = "";
+    [ObservableProperty] private string _show = "Live";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelection), nameof(CanRescan))] private HostResult? _selected;
+    [ObservableProperty] private string _profile;
+    [ObservableProperty] private int _agents;
+    [ObservableProperty] private int _aliveCount;
+    [ObservableProperty] private int _newCount;
+    [ObservableProperty] private long _scannedCount;
+    [ObservableProperty] private long _totalCount;
+    [ObservableProperty] private int _visibleCount;
+    [ObservableProperty] private string _targetsInfo = "";
+    [ObservableProperty] private bool _showDead;
+
+    public bool IsIdle => !IsScanning;
+    public bool HasSelection => Selected != null;
+    public bool CanRescan => !IsScanning && Selected != null;
+    public bool HasResults => _byIp.Count > 0 || _dead.Count > 0;
+    public static string[] Profiles { get; } = ["Fast", "Standard", "Deep", "Custom"];
+
+    public event Action? ScanFinished;
+
+    public ScanViewModel()
+    {
+        _targets = Settings.Targets;
+        _profile = Settings.Profile;
+        _agents = Settings.Options.Agents;
+        _showDead = Settings.ShowDead;
+        if (string.IsNullOrWhiteSpace(_targets))
+            _targets = string.Join(Environment.NewLine, Networks.Where(n => !n.IsVirtual && n.Gateway != 0).Select(LocalNetworks.SuggestedTarget).Distinct());
+
+        View = CollectionViewSource.GetDefaultView(Hosts);
+        View.Filter = Filter;
+        View.SortDescriptions.Add(new SortDescription(nameof(HostResult.SortKey), ListSortDirection.Ascending));
+        if (View is ICollectionViewLiveShaping live) { live.IsLiveFiltering = false; live.IsLiveSorting = false; }
+
+        _drain = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) };
+        _drain.Tick += (_, _) => Drain();
+        _ = UpdateTargetsInfoAsync();
+    }
+
+    // ── Settings round-trip ───────────────────────────────────────────────────
+
+    partial void OnTargetsChanged(string value)
+    {
+        Settings.Targets = value;
+        _ = UpdateTargetsInfoAsync();
+    }
+
+    partial void OnProfileChanged(string value)
+    {
+        Settings.Profile = value;
+        if (value is "Fast" or "Standard" or "Deep")
+        {
+            var keepCores = Settings.Options.CpuCores;
+            Settings.Options = ScanOptions.Profile(value);
+            Settings.Options.CpuCores = keepCores;
+            Agents = Settings.Options.Agents;
+        }
+    }
+
+    partial void OnAgentsChanged(int value) => Settings.Options.Agents = Math.Clamp(value, 1, 4096);
+    partial void OnSearchChanged(string value) => RefreshFilter();
+    partial void OnShowChanged(string value) => RefreshFilter();
+
+    partial void OnShowDeadChanged(bool value)
+    {
+        Settings.ShowDead = value;
+        if (value) foreach (var d in _dead) Hosts.Add(d);
+        else foreach (var d in Hosts.Where(h => !h.IsAlive).ToList()) Hosts.Remove(d);
+        RefreshFilter();
+    }
+
+    private CancellationTokenSource? _infoCts;
+    private async Task UpdateTargetsInfoAsync()
+    {
+        _infoCts?.Cancel();
+        var cts = _infoCts = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(250, cts.Token);
+            // Host names are not looked up while typing, only address ranges are counted.
+            var tokens = TargetParser.Tokens(Targets).ToList();
+            long count = 0; int names = 0; var errors = new List<string>();
+            foreach (var t in tokens)
+            {
+                try { var s = TargetParser.ParseOne(t); if (s != null) count += s.Count; else names++; }
+                catch (FormatException ex) { errors.Add($"“{t}”: {ex.Message}"); }
+            }
+            int ranges = tokens.Count - names - errors.Count;
+            TargetsInfo = errors.Count > 0 ? errors[0]
+                : tokens.Count == 0 ? "Type networks or ranges, one per line, or pick from My networks."
+                : $"{count:N0} addresses in {ranges} range{(ranges == 1 ? "" : "s")}" + (names > 0 ? $" + {names} host name{(names == 1 ? "" : "s")}" : "");
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    public void RefreshNetworks() => Networks = LocalNetworks.Get();
+
+    public void AddTarget(string text)
+    {
+        var lines = Targets.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        if (!lines.Contains(text)) lines.Add(text);
+        Targets = string.Join(Environment.NewLine, lines);
+    }
+
+    // ── Scanning ──────────────────────────────────────────────────────────────
+
+    [RelayCommand]
+    public async Task StartAsync()
+    {
+        if (IsScanning) return;
+        var targets = await TargetParser.ParseAsync(Targets, Settings.Options.SkipNetworkAndBroadcast);
+        if (targets.Count == 0)
+        {
+            Status = targets.Errors.Count > 0 ? "Can't scan: " + string.Join("; ", targets.Errors) : "Add something to scan first.";
+            return;
+        }
+        Clear();
+        _lastTargets = targets;
+        await RunAsync(targets, Settings.Options.Clone(), isRescan: false);
+    }
+
+    /// <summary>Scans the selected rows again, keeping everything else.</summary>
+    public async Task RescanAsync(IReadOnlyList<HostResult> hosts)
+    {
+        if (IsScanning || hosts.Count == 0) return;
+        var ranges = hosts.Select(h => new IpRange(h.IpValue, h.IpValue)).ToList();
+        var targets = new ParsedTargets([new TargetSpec("rescan", hosts.Count == 1 ? hosts[0].Subnet : "rescan", ranges)], []);
+        var o = Settings.Options.Clone();
+        o.TreatAllAsAlive = false;
+        await RunAsync(targets, o, isRescan: true, keepSubnets: hosts.ToDictionary(h => h.IpValue, h => h.Subnet));
+    }
+
+    private Dictionary<uint, string>? _keepSubnets;
+
+    private async Task RunAsync(ParsedTargets targets, ScanOptions o, bool isRescan, Dictionary<uint, string>? keepSubnets = null)
+    {
+        _keepSubnets = keepSubnets;
+        Settings.Save();
+        CpuLimit.Apply(o.CpuCores);
+        _knownWasEmpty = _known.IsEmpty;
+        _scanner = new Scanner();
+        _scanner.HostCompleted += h => _incoming.Enqueue(h);
+        _scanner.Progress += p => System.Windows.Application.Current.Dispatcher.BeginInvoke(() => OnProgress(p));
+        _cts = new CancellationTokenSource();
+        IsScanning = true; IsPaused = false;
+        TotalCount = targets.Count; ScannedCount = 0; Progress = 0;
+        Status = isRescan ? $"Rescanning {targets.Count} device(s)…" : $"Scanning {targets.Count:N0} addresses with {o.Agents} agents…";
+        _drain.Start();
+        ScanSummary? sum = null;
+        try { sum = await Task.Run(() => _scanner.RunAsync(targets, o, _cts.Token)); }
+        catch (Exception ex) { Status = "Scan stopped: " + ex.Message; }
+        finally
+        {
+            _drain.Stop();
+            Drain();
+            IsScanning = false; IsPaused = false;
+            _keepSubnets = null;
+        }
+        if (sum == null) return;
+
+        if (Settings.TrackNewDevices) _known.Save();
+        if (!isRescan)
+            MissingDevices = Settings.TrackNewDevices && !_knownWasEmpty
+                ? _known.Missing(targets.Merged, _byIp.Values.Where(h => h.IsAlive && h.Mac != null).Select(h => h.Mac!).ToHashSet()) : [];
+        var missing = isRescan ? 0 : MissingDevices.Count;
+        var speed = sum.Elapsed.TotalSeconds > 0 ? sum.Scanned / sum.Elapsed.TotalSeconds : 0;
+        Status = (sum.Cancelled ? "Stopped. " : "Done. ") +
+                 $"{AliveCount} live device{(AliveCount == 1 ? "" : "s")} on {sum.Scanned:N0} addresses in {Fmt(sum.Elapsed)} ({speed:N0}/s)" +
+                 (NewCount > 0 ? $" · {NewCount} new" : "") + (missing > 0 ? $" · {missing} known device{(missing == 1 ? "" : "s")} didn't answer (Tools ▸ Device history)" : "");
+        ProgressText = "";
+        ScanFinished?.Invoke();
+    }
+
+    private void OnProgress(ScanProgress p)
+    {
+        if (!IsScanning) return;
+        ScannedCount = p.Done; TotalCount = p.Total; Progress = p.Fraction;
+        var eta = p.Remaining is { } r && p.Done < p.Total ? $" · about {Fmt(r)} left" : "";
+        ProgressText = $"{p.Done:N0} / {p.Total:N0} · {p.HostsPerSecond:N0}/s · {p.ActiveAgents} agents busy{eta}";
+    }
+
+    private static string Fmt(TimeSpan t) => t.TotalSeconds < 60 ? $"{t.TotalSeconds:0.0} s" : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min {t.Seconds} s" : $"{(int)t.TotalHours} h {t.Minutes} min";
+
+    [RelayCommand]
+    public void Stop() => _cts?.Cancel();
+
+    [RelayCommand]
+    public void PauseResume()
+    {
+        if (_scanner == null || !IsScanning) return;
+        if (_scanner.IsPaused) { _scanner.Resume(); IsPaused = false; Status = "Scanning…"; }
+        else { _scanner.Pause(); IsPaused = true; Status = "Paused. Agents finish the address they're on, then wait."; }
+    }
+
+    public void Clear()
+    {
+        Hosts.Clear(); _byIp.Clear(); _dead.Clear();
+        AliveCount = 0; NewCount = 0; ScannedCount = 0; VisibleCount = 0;
+        _suppressChipFilter = true;
+        TypeChips.Clear();
+        _suppressChipFilter = false;
+        Selected = null;
+        OnPropertyChanged(nameof(HasResults));
+    }
+
+    /// <summary>Moves finished hosts from the scan threads into the grid, in batches.</summary>
+    private void Drain()
+    {
+        bool any = false;
+        while (_incoming.TryDequeue(out var h))
+        {
+            any = true;
+            if (_keepSubnets != null && _keepSubnets.TryGetValue(h.IpValue, out var sub)) h.Subnet = sub;
+            if (Settings.Comments.TryGetValue(AppSettings.CommentKey(h), out var c)) h.Comment = c;
+            h.PropertyChanged += OnHostChanged;
+            if (h.IsAlive && Settings.TrackNewDevices)
+                h.IsNew = _known.Observe(h) && !_knownWasEmpty;
+
+            if (_byIp.TryGetValue(h.IpValue, out var old))
+            {
+                // Rescan: replace the row in place.
+                int i = Hosts.IndexOf(old);
+                if (h.IsAlive || ShowDead) { if (i >= 0) Hosts[i] = h; else Hosts.Add(h); }
+                else if (i >= 0) Hosts.RemoveAt(i);
+                if (Selected == old) Selected = h;
+                _byIp.Remove(h.IpValue);
+            }
+            int di = _dead.FindIndex(d => d.IpValue == h.IpValue);
+            if (di >= 0 && h.IsAlive) { if (ShowDead) Hosts.Remove(_dead[di]); _dead.RemoveAt(di); }
+
+            if (h.IsAlive)
+            {
+                _byIp[h.IpValue] = h;
+                if (!Hosts.Contains(h)) Hosts.Add(h);
+            }
+            else
+            {
+                if (di < 0) _dead.Add(h);
+                if (ShowDead && !Hosts.Contains(h)) Hosts.Add(h);
+            }
+        }
+        if (!any) return;
+        AliveCount = _byIp.Count;
+        NewCount = _byIp.Values.Count(x => x.IsNew);
+        UpdateChips();
+        VisibleCount = View.Cast<object>().Count();
+        OnPropertyChanged(nameof(HasResults));
+    }
+
+    private void OnHostChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is HostResult h && e.PropertyName == nameof(HostResult.Comment))
+        {
+            var key = AppSettings.CommentKey(h);
+            if (string.IsNullOrWhiteSpace(h.Comment)) Settings.Comments.Remove(key);
+            else Settings.Comments[key] = h.Comment;
+            Settings.Save();
+        }
+    }
+
+    private void UpdateChips()
+    {
+        var counts = _byIp.Values.GroupBy(h => h.DeviceType).ToDictionary(g => g.Key, g => g.Count());
+        foreach (var (type, n) in counts)
+        {
+            var chip = TypeChips.FirstOrDefault(c => c.Type == type);
+            if (chip == null)
+            {
+                chip = new TypeChip { Type = type };
+                chip.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(TypeChip.IsChecked) && !_suppressChipFilter) RefreshFilter(); };
+                // keep chips ordered by count
+                int at = 0;
+                while (at < TypeChips.Count && TypeChips[at].Count >= n) at++;
+                TypeChips.Insert(at, chip);
+            }
+            chip.Count = n;
+        }
+        foreach (var chip in TypeChips.Where(c => !counts.ContainsKey(c.Type)).ToList()) TypeChips.Remove(chip);
+    }
+
+    // ── Filtering ─────────────────────────────────────────────────────────────
+
+    public void RefreshFilter()
+    {
+        View.Refresh();
+        VisibleCount = View.Cast<object>().Count();
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        Search = "";
+        Show = "Live";
+        _suppressChipFilter = true;
+        foreach (var c in TypeChips) c.IsChecked = false;
+        _suppressChipFilter = false;
+        RefreshFilter();
+    }
+
+    private bool Filter(object o)
+    {
+        if (o is not HostResult h) return false;
+        switch (Show)
+        {
+            case "Live" when !h.IsAlive: return false;
+            case "New" when !h.IsNew: return false;
+            case "Ports" when h.OpenPorts.Count == 0: return false;
+            case "Web" when h.Web.Count == 0: return false;
+            case "Shares" when h.Shares.Count == 0: return false;
+        }
+        var chips = TypeChips.Where(c => c.IsChecked).Select(c => c.Type).ToHashSet();
+        if (chips.Count > 0 && !chips.Contains(h.DeviceType)) return false;
+        if (string.IsNullOrWhiteSpace(Search)) return true;
+        var hay = string.Join(" ", h.Ip, h.Name, h.Mac, h.Mac?.Replace(":", "-"), h.Vendor, h.DeviceTypeName, h.OpenPortsText, h.ServicesText, h.Comment,
+                              h.DnsName, h.NetBiosName, h.MdnsName, h.Model, h.WebText, h.OsGuess, h.Workgroup, h.LoggedOnUser, h.SharesText, h.Subnet, h.BannersText);
+        return Search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(t => hay.Contains(t, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ── Files ─────────────────────────────────────────────────────────────────
+
+    public List<HostResult> RowsForExport(bool visibleOnly) =>
+        (visibleOnly ? View.Cast<HostResult>() : _byIp.Values.Concat(ShowDead ? _dead : []).OrderBy(h => h.IpValue)).ToList();
+
+    public void SaveScan(string path) =>
+        new ScanFile { Targets = Targets, Hosts = _byIp.Values.Concat(_dead).OrderBy(h => h.IpValue).ToList() }.Save(path);
+
+    public void OpenScan(string path)
+    {
+        var file = ScanFile.Load(path);
+        if (!string.IsNullOrWhiteSpace(file.Targets)) Targets = file.Targets.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
+        Clear();
+        foreach (var h in file.Hosts) _incoming.Enqueue(h);
+        var keepNew = Settings.TrackNewDevices;
+        Settings.TrackNewDevices = false; // opening an old scan shouldn't change device history
+        try { Drain(); } finally { Settings.TrackNewDevices = keepNew; }
+        Status = $"Opened a scan saved {file.Saved:g}: {AliveCount} live devices.";
+    }
+
+    public KnownDevices Known => _known;
+    public List<KnownDevices.Device> MissingDevices { get; private set; } = [];
+    public void ReloadKnown() => _known = KnownDevices.Load();
+}

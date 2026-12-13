@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0.0 (2026-12-13)
+
+First release.
+
+- Scans any number of subnets, ranges and host names at the same time, with adjustable scan agents and CPU cores.
+- Finds devices by ping, ARP (Windows neighbor table) and a TCP knock on common ports.
+- Identifies 30 device types (cameras, NVRs, IP phones, UPSes, HVAC, card readers, printers, NAS, TVs, phones, PCs and more) from UPnP, SNMP, web pages, certificates, names, ports, service greetings and the MAC maker, with a confidence level and the reason.
+- Built-in offline MAC database: 59,678 blocks merged from the IEEE registry, maclookup.app and Wireshark, with device types per maker, updatable from inside the app.
+- Device history with NEW and missing devices, comments, Wake-on-LAN, remote restart/shutdown, and customizable "Open with" commands.
+- Exports to CSV, TSV, HTML, JSON, XML, text and IP lists. Saved scans (.mnscan).
+- Command-line mode for scripted scans and MAC lookups.

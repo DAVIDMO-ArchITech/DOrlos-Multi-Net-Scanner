@@ -1,0 +1,123 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace MultiNetScanner.Views;
+
+/// <summary>Small dialogs built in code so they pick up the Fluent theme without extra XAML files.</summary>
+internal static class DialogUi
+{
+    public static Window MakeWindow(Window? owner, string title, double width)
+    {
+        var w = new Window
+        {
+            Title = title,
+            Width = width,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+            ShowInTaskbar = false,
+            Owner = owner,
+        };
+        w.SetResourceReference(Control.BackgroundProperty, "ApplicationBackgroundBrush");
+        w.SetResourceReference(Control.ForegroundProperty, "TextFillColorPrimaryBrush");
+        return w;
+    }
+
+    public static Button Primary(string text, bool isDefault = true)
+    {
+        var b = new Button { Content = text, IsDefault = isDefault, MinWidth = 96, Margin = new Thickness(8, 0, 0, 0) };
+        b.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
+        return b;
+    }
+
+    public static Button Secondary(string text, bool isCancel = false) =>
+        new() { Content = text, IsCancel = isCancel, MinWidth = 96, Margin = new Thickness(8, 0, 0, 0) };
+
+    public static TextBlock Text(string text, double size = 14, bool bold = false) => new()
+    {
+        Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+    };
+
+    public static StackPanel Buttons(params Button[] buttons)
+    {
+        var p = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
+        foreach (var b in buttons) p.Children.Add(b);
+        return p;
+    }
+}
+
+public static class InputDialog
+{
+    public static string? Ask(Window? owner, string title, string prompt, string initial = "", string okText = "OK")
+    {
+        var w = DialogUi.MakeWindow(owner, title, 440);
+        var box = new TextBox { Text = initial, Margin = new Thickness(0, 12, 0, 0) };
+        var ok = DialogUi.Primary(okText);
+        ok.Click += (_, _) => { if (box.Text.Trim().Length > 0) w.DialogResult = true; };
+        var root = new StackPanel { Margin = new Thickness(24) };
+        root.Children.Add(DialogUi.Text(prompt, 13));
+        root.Children.Add(box);
+        root.Children.Add(DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)));
+        w.Content = root;
+        w.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        return w.ShowDialog() == true ? box.Text.Trim() : null;
+    }
+}
+
+/// <summary>Confirms a remote shutdown or restart, with a delay, a message and a "force" option.</summary>
+public static class PowerDialog
+{
+    public sealed record Choice(int DelaySeconds, bool Force, string Message);
+
+    public static Choice? Ask(Window? owner, IReadOnlyList<HostResult> hosts, bool restart)
+    {
+        var verb = restart ? "Restart" : "Shut down";
+        var w = DialogUi.MakeWindow(owner, $"{verb} remotely", 480);
+        var names = string.Join(", ", hosts.Take(6).Select(h => string.IsNullOrEmpty(h.Name) ? h.Ip : $"{h.Name} ({h.Ip})")) + (hosts.Count > 6 ? $" and {hosts.Count - 6} more" : "");
+        var delay = new ComboBox { ItemsSource = new[] { "Now", "30 seconds", "1 minute", "5 minutes", "15 minutes" }, SelectedIndex = 2, Margin = new Thickness(0, 6, 0, 0) };
+        var msg = new TextBox { Text = restart ? "This PC will restart for maintenance." : "This PC will shut down for maintenance.", Margin = new Thickness(0, 6, 0, 0) };
+        var force = new CheckBox { Content = "Close apps without asking (unsaved work is lost)", Margin = new Thickness(0, 12, 0, 0) };
+        var ok = DialogUi.Primary(verb);
+        ok.SetResourceReference(Control.BackgroundProperty, "DangerBrush");
+        ok.Click += (_, _) => w.DialogResult = true;
+        var root = new StackPanel { Margin = new Thickness(24) };
+        root.Children.Add(DialogUi.Text($"{verb} {names}?", 14, true));
+        root.Children.Add(DialogUi.Text("Works on Windows PCs where you have admin rights. Users see the message and a countdown.", 12));
+        root.Children.Add(new TextBlock { Text = "When", Margin = new Thickness(0, 14, 0, 0) });
+        root.Children.Add(delay);
+        root.Children.Add(new TextBlock { Text = "Message shown to the user", Margin = new Thickness(0, 10, 0, 0) });
+        root.Children.Add(msg);
+        root.Children.Add(force);
+        root.Children.Add(DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)));
+        w.Content = root;
+        if (w.ShowDialog() != true) return null;
+        int seconds = delay.SelectedIndex switch { 0 => 0, 1 => 30, 2 => 60, 3 => 300, _ => 900 };
+        return new Choice(seconds, force.IsChecked == true, msg.Text);
+    }
+}
+
+public static class InfoDialog
+{
+    public static void Show(Window? owner, string title, string text, bool mono = false)
+    {
+        var w = DialogUi.MakeWindow(owner, title, mono ? 760 : 640);
+        var box = new TextBox
+        {
+            Text = text.Trim(), IsReadOnly = true, TextWrapping = mono ? TextWrapping.NoWrap : TextWrapping.Wrap, BorderThickness = new Thickness(0),
+            Background = System.Windows.Media.Brushes.Transparent, MaxHeight = 560,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            FontFamily = new System.Windows.Media.FontFamily(mono ? "Cascadia Mono, Consolas" : "Segoe UI Variable Text, Segoe UI"),
+            FontSize = mono ? 12.5 : 13.5,
+        };
+        var ok = DialogUi.Primary("Close");
+        ok.IsCancel = true;
+        ok.Click += (_, _) => w.Close();
+        var root = new StackPanel { Margin = new Thickness(24) };
+        root.Children.Add(DialogUi.Text(title, 20, true));
+        box.Margin = new Thickness(0, 12, 0, 0);
+        root.Children.Add(box);
+        root.Children.Add(DialogUi.Buttons(ok));
+        w.Content = root;
+        w.ShowDialog();
+    }
+}

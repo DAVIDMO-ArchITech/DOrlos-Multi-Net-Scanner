@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Core/MultiNetScanner.Core.csproj" />
+  <Project Path="src/App/MultiNetScanner.csproj" />
+  <Project Path="tools/OuiBuilder/OuiBuilder.csproj" />
+</Solution>

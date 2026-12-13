@@ -1,0 +1,163 @@
+<Window x:Class="MultiNetScanner.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="D.Orlo's Multi-Net Scanner" Height="880" Width="1440" MinWidth="1060" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Assets/app.ico"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo x:Name="Taskbar"/>
+    </Window.TaskbarItemInfo>
+
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding StartCommand}"/>
+        <KeyBinding Key="Escape" Command="{Binding StopCommand}"/>
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ═══ Menu ═══ -->
+        <Menu Grid.Row="0" Background="Transparent" Padding="4,0">
+            <MenuItem Header="_File">
+                <MenuItem Header="_Open a saved scan…" InputGestureText="Ctrl+O" Click="OpenScan_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE8E5;"/></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Save this scan…" InputGestureText="Ctrl+S" Click="SaveScan_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE74E;"/></MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem Header="_Export results…" InputGestureText="Ctrl+E" Click="Export_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;"/></MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem Header="E_xit" Click="Exit_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Scan">
+                <MenuItem Header="_Start scan" InputGestureText="F5" Command="{Binding StartCommand}">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE768;"/></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Pause / resume" Command="{Binding PauseResumeCommand}">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE769;"/></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="S_top" InputGestureText="Esc" Command="{Binding StopCommand}">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE71A;"/></MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem Header="_Clear results" Click="Clear_Click"/>
+            </MenuItem>
+            <MenuItem Header="_View">
+                <MenuItem x:Name="DetailsMenu" Header="_Details panel" IsCheckable="True" Click="DetailsMenu_Click"/>
+                <MenuItem Header="_Theme">
+                    <MenuItem x:Name="ThemeSystem" Header="Match _Windows" IsCheckable="True" Click="Theme_Click" Tag="System"/>
+                    <MenuItem x:Name="ThemeLight" Header="_Light" IsCheckable="True" Click="Theme_Click" Tag="Light"/>
+                    <MenuItem x:Name="ThemeDark" Header="_Dark" IsCheckable="True" Click="Theme_Click" Tag="Dark"/>
+                </MenuItem>
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Getting started" Click="GettingStarted_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE897;"/></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Command-line options" Click="CliHelp_Click"/>
+                <Separator/>
+                <MenuItem Header="Ask a _question" Click="Link_Click" Tag="/discussions/categories/q-a"/>
+                <MenuItem Header="Report a _bug" Click="Link_Click" Tag="/issues/new/choose"/>
+                <MenuItem Header="Project _website" Click="Link_Click" Tag=""/>
+                <Separator/>
+                <MenuItem Header="_About" Click="About_Click"/>
+            </MenuItem>
+        </Menu>
+
+        <!-- ═══ Body: navigation + page ═══ -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="18,10,0,6">
+                    <Image Source="pack://application:,,,/Assets/app.ico" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Multi-Net Scanner" FontWeight="SemiBold" FontSize="15"/>
+                        <TextBlock Text="by D.Orlo" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1">
+                    <TextBlock Text="NETWORK" Style="{StaticResource NavHeader}"/>
+                    <RadioButton x:Name="NavScan" Style="{StaticResource NavItem}" Tag="scan" Checked="Nav_Checked" IsChecked="True">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" Margin="0,0,12,0"/>
+                            <TextBlock Text="Scan"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavLookup" Style="{StaticResource NavItem}" Tag="lookup" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Margin="0,0,12,0"/>
+                            <TextBlock Text="MAC lookup"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavTools" Style="{StaticResource NavItem}" Tag="tools" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" Margin="0,0,12,0"/>
+                            <TextBlock Text="Tools"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <TextBlock Text="APP" Style="{StaticResource NavHeader}"/>
+                    <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Tag="settings" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,12,0"/>
+                            <TextBlock Text="Settings"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+
+                <Border Grid.Row="2" Margin="12,0,12,12" Padding="12,10" CornerRadius="8" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                    <StackPanel>
+                        <TextBlock Text="Free, private, offline" FontWeight="SemiBold" FontSize="12"/>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,0" FontSize="11"
+                                   Text="Nothing leaves this PC. The MAC database is built in, so it works without internet."/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+                <ContentControl x:Name="PageHost" Focusable="False"/>
+            </Border>
+        </Grid>
+
+        <!-- ═══ Status bar ═══ -->
+        <Border Grid.Row="2" Background="{DynamicResource LayerFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+            <Grid Margin="16,7">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" Margin="0,0,10,0" Foreground="{StaticResource AccentBrush}"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/>
+                    <ProgressBar Height="4" Margin="0,5,0,0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"
+                                 Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}" Foreground="{StaticResource AccentBrush}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ProgressText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,16,0"/>
+                    <TextBlock x:Name="DbInfo" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

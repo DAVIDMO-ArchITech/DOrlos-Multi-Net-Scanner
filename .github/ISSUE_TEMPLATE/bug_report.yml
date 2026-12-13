@@ -1,0 +1,60 @@
+name: 🐞 Bug report
+description: Something doesn't work right
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this!
+        **Please don't paste full scan results.** They contain names, MAC addresses and user names from your network. Describe the device instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: I scanned 10.0.0.0/22 with the Standard profile and a printer showed as "Unknown"…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in Help → About, or in the file name you downloaded.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the app?
+      options:
+        - Scanning / finding devices
+        - Device type or maker is wrong
+        - MAC lookup / database update
+        - Actions (open with, Wake-on-LAN, shutdown)
+        - Export / saved scans
+        - Command line
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: About the device (if it's about one device)
+      description: Maker and model if you know them, open ports, what the app showed.
+      placeholder: "e.g. Yealink T46U phone, ports 80/443/5060, shown as Unknown"
+  - type: input
+    id: network
+    attributes:
+      label: Network
+      placeholder: "e.g. Wi-Fi, one /24, ~40 devices"
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "e.g. Windows 11 24H2"
+  - type: textarea
+    id: message
+    attributes:
+      label: Message shown by the app (if any)
+      render: text
