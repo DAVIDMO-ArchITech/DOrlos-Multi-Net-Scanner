@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2026-12-16)
+
+- Fixed garbled characters in the scan status text at the bottom of the window (for example "Â·" instead of "·").
+
 ## 1.0.0 (2026-12-13)
 
 First release.
