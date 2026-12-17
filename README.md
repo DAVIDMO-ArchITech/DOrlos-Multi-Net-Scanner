@@ -108,7 +108,8 @@ A port suggests a service. The computer managing a UPS may be a separate device.
 | --- | --- |
 | TCP 502 | Modbus TCP on supported UPS models when enabled. The Deep profile includes this port. Many other products use Modbus too. |
 | TCP 3052 and 6547 | PowerChute Network Shutdown web interface on the software host. This host may be a server rather than a UPS. |
-| UDP 3052 | Network Management Card notifications to the PowerChute agent. TCP results cannot establish whether those notifications are flowing. |
+| TCP 80 or 443 | PowerChute registers with the UPS Network Management Card over HTTP or HTTPS by default. These web ports alone do not identify APC hardware. |
+| UDP 3052 | The card sends notifications to registered PowerChute agents. With no registered clients, the card sends no such packets. Their absence cannot rule out a UPS. |
 
 The PowerChute entries are reference information. The scanner does not currently identify PowerChute from these ports. See Schneider Electric's [PowerChute port reference](https://www.se.com/us/en/faqs/FA373363/) and [Easy UPS network card guide](https://download.se.com/files?p_Doc_Ref=SPD_CCON-NMC3UG_EN&p_File_Name=990-91545G-EN.pdf&p_enDocType=User+guide#page=50).
 
@@ -247,7 +248,7 @@ I want to keep the scanner small enough to take on a service call. The Windows b
 - [ ] **[More vendors](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/6).** Add parsers for other network devices with SSH access. Publish a list of tested models and software versions so you can see what the scanner understands.
 - [ ] **[Linux and macOS](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/3).** Once the main Windows features are in place, bring the scanner to both platforms. I'm considering Qt and Avalonia UI.
 
-- [ ] **Review service labels across device families.** Start with [APC power management](#ports-and-device-identification). Check vendor documentation for each product, distinguish TCP from UDP and separate management software from physical hardware. Flag ambiguous matches.
+- [ ] **Review service labels across device families.** Start with [APC power management](#ports-and-device-identification). Evaluate card model information alongside evidence of PowerChute communication, including the case where no client is registered. Check vendor documentation for each product, distinguish TCP from UDP and separate management software from physical hardware. Flag ambiguous matches.
 
 ### Ideas I'm exploring
 
