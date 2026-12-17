@@ -76,7 +76,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\DOrlos-Multi-Net-Scanner-v1.0.1-w
 
 Compare the full hash with the matching filename in that version's release notes. The ZIP and EXE have different hashes. A match confirms that the file matches the published asset. If the hash differs or your security software detects a threat, stop and investigate before running it.
 
-**Windows SmartScreen** may warn about the unsigned build. Follow your organization's software approval process. You can also [review and build the source](#building-from-source). [Follow signing and Microsoft review work](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/1).
+**Windows SmartScreen** may warn about the unsigned build. Once the hash matches, click **More info → Run anyway**. On a work PC, follow your organization's software approval process first. You can also [build it yourself](#building-from-source). [Follow signing and Microsoft review work](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/1).
 
 **Requirements:** Windows 10 (version 2004 or later) or Windows 11, 64-bit.
 
@@ -99,19 +99,6 @@ Compare the full hash with the matching filename in that version's release notes
 - **Its MAC maker,** from the built-in database (below), plus TTL and randomized "private" Wi-Fi addresses.
 
 The 30 device types include Router, Firewall, Switch/AP, PC, Server, Phone, Printer, **Security Camera, NVR, IP Phone, UPS, HVAC/Building Automation, Access Control/Card Reader**, Smart Device/IoT, Smart Speaker, TV/Media, Game Console, NAS, Virtual Machine, Hypervisor, Server Management (iDRAC/iLO/IPMI), Single-Board Computer, Industrial/PLC, AV/Conferencing, Point of Sale, Medical, Wearable, Vehicle/EV charger, and This PC.
-
-### Ports and device identification
-
-A port suggests a service. The computer managing a UPS may be a separate device.
-
-| APC / Schneider Electric example | What the port means |
-| --- | --- |
-| TCP 502 | Modbus TCP on supported UPS models when enabled. The Deep profile includes this port. Many other products use Modbus too. |
-| TCP 3052 and 6547 | PowerChute Network Shutdown web interface on the software host. This host may be a server rather than a UPS. |
-| TCP 80 or 443 | PowerChute registers with the UPS Network Management Card over HTTP or HTTPS by default. These web ports alone do not identify APC hardware. |
-| UDP 3052 | The card sends notifications to registered PowerChute agents. With no registered clients, the card sends no such packets. Their absence cannot rule out a UPS. |
-
-The PowerChute entries are reference information. The scanner does not currently identify PowerChute from these ports. See Schneider Electric's [PowerChute port reference](https://www.se.com/us/en/faqs/FA373363/) and [Easy UPS network card guide](https://download.se.com/files?p_Doc_Ref=SPD_CCON-NMC3UG_EN&p_File_Name=990-91545G-EN.pdf&p_enDocType=User+guide#page=50).
 
 **Shows everything it found**
 - Columns for IP, name, type, MAC, maker, model, ping, TTL, OS guess, open and filtered ports, services, web pages, shared folders, workgroup, user, subnet and how each device was found. Show or hide any column.
@@ -138,6 +125,19 @@ MultiNetScanner.exe --lookup 00:1A:2B:3C:4D:5E
 MultiNetScanner.exe --update-mac-db
 MultiNetScanner.exe --help
 ```
+
+### Ports and device identification
+
+A port suggests a service. The computer managing a UPS may be a separate device.
+
+| APC / Schneider Electric example | What the port means |
+| --- | --- |
+| TCP 502 | Modbus TCP on supported UPS models when enabled. The Deep profile includes this port. Many other products use Modbus too. |
+| TCP 3052 and 6547 | PowerChute Network Shutdown web interface on the software host. This host may be a server rather than a UPS. |
+| TCP 80 or 443 | PowerChute registers with the UPS Network Management Card over HTTP or HTTPS by default. These web ports alone do not identify APC hardware. |
+| UDP 3052 | The card sends notifications to registered PowerChute agents. With no registered clients, the card sends no such packets. Their absence cannot rule out a UPS. |
+
+The PowerChute entries are reference information. The scanner does not currently identify PowerChute from these ports. See Schneider Electric's [PowerChute port reference](https://www.se.com/us/en/faqs/FA373363/) and [Easy UPS network card guide](https://download.se.com/files?p_Doc_Ref=SPD_CCON-NMC3UG_EN&p_File_Name=990-91545G-EN.pdf&p_enDocType=User+guide#page=50).
 
 ## The MAC database
 
@@ -251,7 +251,6 @@ This is the first reporting feature planned after Windows release trust. Preview
 - [ ] **[Cisco device parsing over SSH](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/5).** Bring the Cisco parser I wrote in 2023 into the scanner. Start with read-only output, handle login banners and unusual interface names and speeds, and carry the parsed details through to Excel.
 - [ ] **[More vendors](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/6).** Add parsers for other network devices with SSH access. Publish a list of tested models and software versions so you can see what the scanner understands.
 - [ ] **[Linux and macOS](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/3).** Once the main Windows features are in place, bring the scanner to both platforms. I'm considering Qt and Avalonia UI.
-
 - [ ] **Review service labels across device families.** Start with [APC power management](#ports-and-device-identification). Evaluate card model information alongside evidence of PowerChute communication, including the case where no client is registered. Check vendor documentation for each product, distinguish TCP from UDP and separate management software from physical hardware. Flag ambiguous matches.
 
 ### Ideas I'm exploring
@@ -264,9 +263,9 @@ This is the first reporting feature planned after Windows release trust. Preview
 Ideas being considered (vote or suggest in [Ideas](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/ideas)):
 
 - [ ] Choose which network adapter to scan from, and filter results by adapter (wired, Wi-Fi, VPN)
-- [ ] Inventory filters that combine a brand with a product, such as Dell + iDRAC or HPE + iLO
+- [ ] [Inventory filters that combine a brand with a product](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/8), such as Dell + iDRAC or HPE + iLO
 - [ ] Attach a photo or screenshot to a device
-- [ ] Compare two saved scans side by side
+- [ ] [Compare two saved scans side by side](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/7)
 - [ ] Scheduled scans with a report of new and missing devices
 - [ ] IPv6 neighbor discovery
 
