@@ -100,6 +100,18 @@ Compare the full hash with the matching filename in that version's release notes
 
 The 30 device types include Router, Firewall, Switch/AP, PC, Server, Phone, Printer, **Security Camera, NVR, IP Phone, UPS, HVAC/Building Automation, Access Control/Card Reader**, Smart Device/IoT, Smart Speaker, TV/Media, Game Console, NAS, Virtual Machine, Hypervisor, Server Management (iDRAC/iLO/IPMI), Single-Board Computer, Industrial/PLC, AV/Conferencing, Point of Sale, Medical, Wearable, Vehicle/EV charger, and This PC.
 
+### Ports and device identification
+
+A port suggests a service. The computer managing a UPS may be a separate device.
+
+| APC / Schneider Electric example | What the port means |
+| --- | --- |
+| TCP 502 | Modbus TCP on supported UPS models when enabled. The Deep profile includes this port. Many other products use Modbus too. |
+| TCP 3052 and 6547 | PowerChute Network Shutdown web interface on the software host. This host may be a server rather than a UPS. |
+| UDP 3052 | Network Management Card notifications to the PowerChute agent. TCP results cannot establish whether those notifications are flowing. |
+
+The PowerChute entries are reference information. The scanner does not currently identify PowerChute from these ports. See Schneider Electric's [PowerChute port reference](https://www.se.com/us/en/faqs/FA373363/) and [Easy UPS network card guide](https://download.se.com/files?p_Doc_Ref=SPD_CCON-NMC3UG_EN&p_File_Name=990-91545G-EN.pdf&p_enDocType=User+guide#page=50).
+
 **Shows everything it found**
 - Columns for IP, name, type, MAC, maker, model, ping, TTL, OS guess, open and filtered ports, services, web pages, shared folders, workgroup, user, subnet and how each device was found. Show or hide any column.
 - **Type chips** filter to just the cameras, phones or printers, with counts. Filters for Live / New / Open ports / Web pages / Shared folders / All addresses, and search across every field.
@@ -234,6 +246,8 @@ I want to keep the scanner small enough to take on a service call. The Windows b
 - [ ] **[Cisco device parsing over SSH](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/5).** Bring the Cisco parser I wrote in 2023 into the scanner. Start with read-only output, handle login banners and unusual interface names and speeds, and carry the parsed details through to Excel.
 - [ ] **[More vendors](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/6).** Add parsers for other network devices with SSH access. Publish a list of tested models and software versions so you can see what the scanner understands.
 - [ ] **[Linux and macOS](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/3).** Once the main Windows features are in place, bring the scanner to both platforms. I'm considering Qt and Avalonia UI.
+
+- [ ] **Review service labels across device families.** Start with [APC power management](#ports-and-device-identification). Check vendor documentation for each product, distinguish TCP from UDP and separate management software from physical hardware. Flag ambiguous matches.
 
 ### Ideas I'm exploring
 
