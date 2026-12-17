@@ -16,6 +16,8 @@ Cameras, IP phones, printers, UPSes, HVAC controllers, card readers, NAS boxes, 
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![MAC database](https://img.shields.io/badge/MAC%20database-59%2C678%20blocks-2563EB)
 
+**[Track development](https://github.com/users/DAVIDMO-ArchITech/projects/1) · [Milestones](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestones) · [Verify your download](#verify-your-download)**
+
 <br>
 
 <img src="docs/images/scan.png" alt="The scan page: 33 devices on two subnets, typed, grouped by chips, with the details panel open" width="900">
@@ -58,13 +60,23 @@ It replaces **D.Orlo's Multi-Net Inventory**, an earlier app that could only com
 ## Download and run
 
 1. Go to **[Releases](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases/latest)** and download **`DOrlos-Multi-Net-Scanner-…-win-x64.exe`**. A `.zip` of the same file is also there.
-2. Double-click it. There's nothing to install, and .NET is built in.
+2. [Verify your download](#verify-your-download), then double-click the executable. There's nothing to install, and .NET is built in.
 3. Click **My networks** (or type your own ranges) and press **Scan** (`F5`).
 4. Click a type chip to see just the cameras, printers or phones, or press **Open in Excel**.
 
 Want to look around first? **Help → Open the demo office network** loads a made-up 33-device office without scanning anything.
 
-> **"Windows protected your PC"?** The app isn't code-signed yet (signing certificates cost hundreds of dollars a year), so Windows SmartScreen warns about new downloads. Click **More info → Run anyway**. You can check the download against the SHA-256 hash in the release notes, or [build it yourself](#building-from-source).
+### Verify your download
+
+Download from [GitHub Releases](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases). In PowerShell, run this from the download folder, substituting the exact filename you downloaded.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\DOrlos-Multi-Net-Scanner-v1.0.1-win-x64.exe'
+```
+
+Compare the full hash with the matching filename in that version's release notes. The ZIP and EXE have different hashes. A match confirms that the file matches the published asset. If the hash differs or your security software detects a threat, stop and investigate before running it.
+
+**Windows SmartScreen** may warn about the unsigned build. Follow your organization's software approval process. You can also [review and build the source](#building-from-source). [Follow signing and Microsoft review work](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/1).
 
 **Requirements:** Windows 10 (version 2004 or later) or Windows 11, 64-bit.
 
@@ -206,14 +218,21 @@ Please don't post real IP addresses, MAC addresses or device names from a networ
 
 ## Roadmap
 
+[Follow the project board](https://github.com/users/DAVIDMO-ArchITech/projects/1) to see what's planned, in progress and done. [Milestones](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestones) show completion by area. Check [Releases](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases) for what's available to download.
+
+**First priority — [Windows release trust](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/1)**
+
+I want IT teams to be able to verify who published the scanner before running it on a client network. The plan is to [verify publisher identity](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/1), [sign and timestamp releases](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/2) and [request Microsoft review of incorrect detections](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/3). [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) can still trigger warnings on newly signed builds.
+
 I want to keep the scanner small enough to take on a service call. The Windows build should stay portable, and the demo office should let you try new features without touching a live network.
 
 ### Planned work
 
-- [ ] **Cisco device parsing over SSH.** Bring the Cisco parser I wrote in 2023 into the scanner. Start with read-only output, handle login banners and unusual interface names and speeds, and carry the parsed details through to Excel.
-- [ ] **More vendors.** Add parsers for other network devices with SSH access. Publish a list of tested models and software versions so you can see what the scanner understands.
-- [ ] **Windows code signing.** Evaluate Azure Artifact Signing so users can verify the publisher of the portable executable.
-- [ ] **Linux and macOS.** Once the main Windows features are in place, bring the scanner to both platforms. I'm considering Qt and Avalonia UI.
+[Track device inventory and reporting](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/2)
+
+- [ ] **[Cisco device parsing over SSH](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/5).** Bring the Cisco parser I wrote in 2023 into the scanner. Start with read-only output, handle login banners and unusual interface names and speeds, and carry the parsed details through to Excel.
+- [ ] **[More vendors](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/6).** Add parsers for other network devices with SSH access. Publish a list of tested models and software versions so you can see what the scanner understands.
+- [ ] **[Linux and macOS](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/3).** Once the main Windows features are in place, bring the scanner to both platforms. I'm considering Qt and Avalonia UI.
 
 ### Ideas I'm exploring
 
