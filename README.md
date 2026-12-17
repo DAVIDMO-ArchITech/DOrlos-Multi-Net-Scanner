@@ -230,6 +230,7 @@ I want to keep the scanner small enough to take on a service call. The Windows b
 
 [Track device inventory and reporting](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/2)
 
+- [ ] **[Wireshark well-known addresses (WKA)](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/28).** Show special uses such as HSRP and VRRP virtual MAC addresses alongside manufacturer results in offline lookups and Excel reports. A virtual gateway address can be shared by several routers.
 - [ ] **[Cisco device parsing over SSH](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/5).** Bring the Cisco parser I wrote in 2023 into the scanner. Start with read-only output, handle login banners and unusual interface names and speeds, and carry the parsed details through to Excel.
 - [ ] **[More vendors](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/6).** Add parsers for other network devices with SSH access. Publish a list of tested models and software versions so you can see what the scanner understands.
 - [ ] **[Linux and macOS](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/3).** Once the main Windows features are in place, bring the scanner to both platforms. I'm considering Qt and Avalonia UI.
