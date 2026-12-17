@@ -239,6 +239,10 @@ I want IT teams to be able to verify who published the scanner before running it
 
 I want to keep the scanner small enough to take on a service call. The Windows build should stay portable, and the demo office should let you try new features without touching a live network.
 
+### Next feature — [Excel Export Designer](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/29)
+
+This is the first reporting feature planned after Windows release trust. Preview a sample workbook, drag columns into order and toggle individual fields on or off. The exported sheet will follow the layout you see in the preview.
+
 ### Planned work
 
 [Track device inventory and reporting](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestone/2)
