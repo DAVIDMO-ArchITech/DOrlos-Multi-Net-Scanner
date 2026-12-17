@@ -206,6 +206,22 @@ Please don't post real IP addresses, MAC addresses or device names from a networ
 
 ## Roadmap
 
+I want to keep the scanner small enough to take on a service call. The Windows build should stay portable, and the demo office should let you try new features without touching a live network.
+
+### Planned work
+
+- [ ] **Cisco device parsing over SSH.** Bring the Cisco parser I wrote in 2023 into the scanner. Start with read-only output, handle login banners and unusual interface names and speeds, and carry the parsed details through to Excel.
+- [ ] **More vendors.** Add parsers for other network devices with SSH access. Publish a list of tested models and software versions so you can see what the scanner understands.
+- [ ] **Windows code signing.** Evaluate Azure Artifact Signing so users can verify the publisher of the portable executable.
+- [ ] **Linux and macOS.** Once the main Windows features are in place, bring the scanner to both platforms. I'm considering Qt and Avalonia UI.
+
+### Ideas I'm exploring
+
+- **An interactive SSH console.** Review device output alongside the parsed results. Sending configuration changes would be a separate, explicit action, never part of an inventory scan.
+- **Optional Windows server details.** I plan to build a separate server monitoring app and reuse parts of it here. If a device looks like a Windows server, you could select it, confirm its identity and request more details. I'm exploring Windows-managed credential storage for that step. A device classification alone would never trigger a sign-in.
+
+### Other ideas
+
 Ideas being considered (vote or suggest in [Ideas](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/ideas)):
 
 - [ ] Choose which network adapter to scan from, and filter results by adapter (wired, Wi-Fi, VPN)
