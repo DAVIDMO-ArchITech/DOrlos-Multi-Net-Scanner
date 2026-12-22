@@ -74,7 +74,7 @@ public partial class ScanPage : UserControl
                 ? string.Join(", ", same.Select(x => x.Ip)) + "  (normal for routers and firewalls with several networks; otherwise an address conflict or proxy-ARP)" : null),
             ("Report disagrees", h.Conflict));
         Rows(ServicesGrid,
-            ("Open ports", h.OpenPorts.Count > 0 ? string.Join(", ", h.OpenPorts.Select(PortCatalog.Describe)) : (h.IsAlive ? "None of the scanned ports" : null)),
+            ("Open ports", h.OpenPorts.Count > 0 ? string.Join(", ", h.OpenPorts.Select(p => PortDatabase.Shared.Describe(p))) : (h.IsAlive ? "None of the scanned ports" : null)),
             ("Filtered ports", h.FilteredPorts.Count > 0 ? h.FilteredPortsText : null),
             ("Web pages", h.Web.Count > 0 ? string.Join("\n", h.Web.Select(w => $"{w.Url}  {w.Title ?? ""}  [{w.Server ?? $"HTTP {w.Status}"}]" + (w.CertSubject != null ? $"  cert: {w.CertSubject}" : ""))) : null),
             ("Greetings", h.Banners.Count > 0 ? string.Join("\n", h.Banners.Select(b => $"{b.Key}: {b.Value}")) : null),
@@ -271,7 +271,7 @@ public partial class ScanPage : UserControl
 
     // ── Columns ───────────────────────────────────────────────────────────────
 
-    private void ApplyColumnVisibility()
+    public void ApplyColumnVisibility()
     {
         foreach (var c in Grid.Columns)
             if (c.Header is string name && name.Length > 0)
@@ -314,13 +314,48 @@ public partial class ScanPage : UserControl
 
     private void Export_Click(object sender, RoutedEventArgs e) => Export();
 
+    /// <summary>
+    /// What to export when there are several tabs: this tab (what's shown), every tab merged into one list, or one
+    /// file per tab. Null = cancelled. Each set is (tab name, rows).
+    /// </summary>
+    private List<(string Name, List<HostResult> Rows)>? ExportSets(string verb, out bool separate)
+    {
+        separate = false;
+        var ws = _vm.Workspace;
+        var others = ws.Tabs.Where(t => t != _vm && t.HasResults).ToList();
+        if (others.Count == 0) return [(_vm.Name, _vm.RowsForExport(visibleOnly: true))];
+        var choice = ChoiceDialog.Ask(Owner, verb, $"{others.Count + (_vm.HasResults ? 1 : 0)} scan plans have results. What should go in?",
+            ($"This scan plan ({_vm.Name})", "What's shown in this tab, with its filters."),
+            ("All scan plans merged into one", "Every plan's devices in one list. A device found by more than one plan is listed once, from the first plan that found it alive."),
+            ("Each scan plan as its own file", "One file per plan, named after the plan."));
+        switch (choice)
+        {
+            case null: return null;
+            case 0: return [(_vm.Name, _vm.RowsForExport(visibleOnly: true))];
+            case 1:
+                var merged = ws.Tabs.SelectMany(t => t.RowsForExport(visibleOnly: false))
+                    .GroupBy(h => h.IpValue).Select(g => g.FirstOrDefault(h => h.IsAlive) ?? g.First()).OrderBy(h => h.IpValue).ToList();
+                return [("All scan plans", merged)];
+            default:
+                separate = true;
+                return ws.Tabs.Where(t => t.HasResults).Select(t => (t.Name, t.RowsForExport(visibleOnly: false))).ToList();
+        }
+    }
+
+    private static string SafeName(string name) => string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+
+    private string TitleFor(string tab, IReadOnlyList<HostResult> rows) =>
+        $"Network scan · {tab} · {string.Join(", ", rows.Select(h => h.Subnet).Where(x => x.Length > 0).Distinct().Take(6))}";
+
     public void Export()
     {
-        var rows = _vm.RowsForExport(visibleOnly: true);
-        if (rows.Count == 0) { _vm.Status = "Nothing to export yet."; return; }
+        var sets = ExportSets("Export", out bool separate);
+        if (sets == null) return;
+        if (sets.Sum(x => x.Rows.Count) == 0) { _vm.Status = "Nothing to export yet."; return; }
+        var rows = sets.SelectMany(x => x.Rows).ToList();
         var dlg = new SaveFileDialog
         {
-            Title = $"Export {rows.Count} device(s)",
+            Title = separate ? $"Export {sets.Count} scan plans (one file each; the plan's name is added to this name)" : $"Export {rows.Count} device(s)",
             FileName = $"Network scan {DateTime.Now:yyyy-MM-dd HHmm}",
             Filter = string.Join("|", Exporter.Formats.Select(f => $"{f.Name} (*.{f.Ext})|*.{f.Ext}")),
             InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -329,10 +364,22 @@ public partial class ScanPage : UserControl
         var fmt = Exporter.Formats[Math.Clamp(dlg.FilterIndex - 1, 0, Exporter.Formats.Length - 1)].Format;
         try
         {
-            Exporter.Export(dlg.FileName, rows, fmt, $"Network scan · {_vm.Targets.Replace(Environment.NewLine, ", ")}");
+            if (!separate)
+            {
+                Exporter.Export(dlg.FileName, rows, fmt, TitleFor(sets[0].Name, rows));
+                _vm.Status = $"Exported {rows.Count} device(s) to {dlg.FileName}";
+                if (fmt is ExportFormat.Html or ExportFormat.Excel) OpenFile(dlg.FileName);
+            }
+            else
+            {
+                var dir = Path.GetDirectoryName(dlg.FileName) ?? "";
+                var stem = Path.GetFileNameWithoutExtension(dlg.FileName);
+                var ext = Path.GetExtension(dlg.FileName);
+                foreach (var (name, set) in sets)
+                    Exporter.Export(Path.Combine(dir, $"{stem} - {SafeName(name)}{ext}"), set, fmt, TitleFor(name, set));
+                _vm.Status = $"Exported {sets.Count} scan plans ({rows.Count} devices) to {dir}, one file per plan.";
+            }
             Settings.LastFolder = Path.GetDirectoryName(dlg.FileName) ?? "";
-            _vm.Status = $"Exported {rows.Count} device(s) to {dlg.FileName}";
-            if (fmt is ExportFormat.Html or ExportFormat.Excel) OpenFile(dlg.FileName);
         }
         catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't export:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
@@ -342,16 +389,21 @@ public partial class ScanPage : UserControl
     /// <summary>Writes what's shown to a workbook in the temp folder and opens it, with no Save dialog.</summary>
     public void OpenInExcel()
     {
-        var rows = _vm.RowsForExport(visibleOnly: true);
-        if (rows.Count == 0) { _vm.Status = "Nothing to open yet."; return; }
+        var sets = ExportSets("Open in Excel", out _);
+        if (sets == null) return;
+        int count = sets.Sum(x => x.Rows.Count);
+        if (count == 0) { _vm.Status = "Nothing to open yet."; return; }
         try
         {
             var dir = Path.Combine(Path.GetTempPath(), "Multi-Net Scanner");
             Directory.CreateDirectory(dir);
-            var path = Path.Combine(dir, $"Network scan {DateTime.Now:yyyy-MM-dd HHmmss}.xlsx");
-            Exporter.Export(path, rows, ExportFormat.Excel, $"Network scan · {_vm.Targets.Replace(Environment.NewLine, ", ")}");
-            OpenFile(path);
-            _vm.Status = $"Opened {rows.Count} device(s) in Excel. Use Save As in Excel to keep it.";
+            foreach (var (name, rows) in sets.Where(x => x.Rows.Count > 0))
+            {
+                var path = Path.Combine(dir, $"Network scan {SafeName(name)} {DateTime.Now:yyyy-MM-dd HHmmss}.xlsx");
+                Exporter.Export(path, rows, ExportFormat.Excel, TitleFor(name, rows));
+                OpenFile(path);
+            }
+            _vm.Status = $"Opened {count} device(s) in Excel{(sets.Count > 1 ? $" ({sets.Count} workbooks)" : "")}. Use Save As in Excel to keep it.";
         }
         catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't create the workbook:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
@@ -393,7 +445,7 @@ public partial class ScanPage : UserControl
         }
     }
 
-    public void OpenScan(string? path = null)
+    public void OpenScan(string? path = null, bool restoreTargets = true)
     {
         if (path == null)
         {
@@ -405,7 +457,7 @@ public partial class ScanPage : UserControl
             if (dlg.ShowDialog(Owner) != true) return;
             path = dlg.FileName;
         }
-        try { _vm.OpenScan(path); }
+        try { _vm.OpenScan(path, restoreTargets); }
         catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't open that file:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 }

@@ -1,5 +1,5 @@
 <Solution>
   <Project Path="src/Core/MultiNetScanner.Core.csproj" />
   <Project Path="src/App/MultiNetScanner.csproj" />
-  <Project Path="tools/OuiBuilder/OuiBuilder.csproj" />
+  <Project Path="../DOrlos-Network-Engine/src/Engine/DOrlos.Network.Engine.csproj" />
 </Solution>

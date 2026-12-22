@@ -10,7 +10,8 @@ public sealed class ToolsPage : UserControl
 {
     public sealed record HistoryRow(string Mac, string LastIp, string Name, string Vendor, string Type, DateTime FirstSeen, DateTime LastSeen, string State);
 
-    private readonly ScanViewModel _vm;
+    private readonly ScanWorkspace _ws;
+    private ScanViewModel _vm => _ws.Current;
     private readonly TextBox _wakeMac = new() { Width = 220, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBox _wakeIp = new() { Width = 160, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _wakeStatus = Muted("");
@@ -20,9 +21,9 @@ public sealed class ToolsPage : UserControl
     private readonly TextBlock _historyInfo = Muted("");
     private List<HistoryRow> _rows = [];
 
-    public ToolsPage(ScanViewModel vm)
+    public ToolsPage(ScanWorkspace ws)
     {
-        _vm = vm;
+        _ws = ws;
         var col = Column(1200);
         col.HorizontalAlignment = HorizontalAlignment.Stretch;
         col.Children.Add(Title("Tools"));

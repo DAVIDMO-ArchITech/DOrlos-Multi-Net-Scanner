@@ -149,7 +149,7 @@ public sealed class LookupPage : UserControl
 
     private void Revert()
     {
-        try { File.Delete(OuiDatabase.UserDbPath); } catch (Exception ex) { _updateStatus.Text = ex.Message; return; }
+        try { if (OuiDatabase.UserDbPath is { } path) File.Delete(path); } catch (Exception ex) { _updateStatus.Text = ex.Message; return; }
         OuiDatabase.Reload();
         _updateStatus.Text = "Switched back to the copy built into the app.";
         ShowDbInfo();

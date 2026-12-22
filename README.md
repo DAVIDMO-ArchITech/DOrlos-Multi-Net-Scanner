@@ -212,7 +212,7 @@ cd DOrlos-Multi-Net-Scanner
 dotnet build src/App
 dotnet run --project src/App
 .\publish.ps1                                    # the single-file release .exe and .zip
-dotnet run --project tools/OuiBuilder            # rebuild the built-in MAC database from the latest sources
+dotnet run --project ../DOrlos-Network-Engine/tools/OuiBuilder   # rebuild the built-in MAC database (it lives in the shared engine)
 ```
 
 ## Help and support

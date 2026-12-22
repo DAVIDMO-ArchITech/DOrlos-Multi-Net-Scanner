@@ -10,14 +10,16 @@ namespace MultiNetScanner.Views;
 /// <summary>Every scan option, the "Open with" commands, and app preferences. Changes save as you go.</summary>
 public sealed class SettingsPage : UserControl
 {
-    private readonly ScanViewModel _vm;
+    private readonly ScanWorkspace _ws;
+    /// <summary>The scan tab whose options are shown: each tab has its own.</summary>
+    private ScanViewModel _vm => _ws.Current;
     private AppSettings Settings => AppSettings.Current;
-    private ScanOptions O => Settings.Options;
+    private ScanOptions O => _vm.Plan.Options;
     private bool _building;
 
-    public SettingsPage(ScanViewModel vm)
+    public SettingsPage(ScanWorkspace ws)
     {
-        _vm = vm;
+        _ws = ws;
         Unloaded += (_, _) => Settings.Save();
     }
 
@@ -26,7 +28,9 @@ public sealed class SettingsPage : UserControl
         _building = true;
         var col = Column(1000);
         col.Children.Add(Title("Settings"));
-        col.Children.Add(Subtitle($"Changes are saved straight away. Editing any scan option switches the profile to Custom (now: {_vm.Profile})."));
+        col.Children.Add(Subtitle(_ws.HasManyTabs
+            ? $"These scan options are for {_vm.Name}; each scan plan has its own. Open another plan's tab to change its options. Changes are saved straight away. Editing any scan option switches this plan's profile to Custom (now: {_vm.Profile})."
+            : $"Changes are saved straight away. Editing any scan option switches the profile to Custom (now: {_vm.Profile})."));
 
         // ── Profile ──
         col.Children.Add(Card(Stack(
@@ -67,9 +71,9 @@ public sealed class SettingsPage : UserControl
             portsBox.ToolTip = null; O.Ports = portsBox.Text; Changed();
         };
         var presets = new WrapPanel();
-        foreach (var p in PortCatalog.Presets)
+        foreach (var p in PortLists.Presets)
         {
-            var b = Button(p.Name, click: (_, _) => portsBox.Text = p.Ports);
+            var b = Button(p.Title, click: (_, _) => portsBox.Text = p.Ports);
             b.ToolTip = p.Hint; b.Margin = new Thickness(0, 0, 8, 6);
             presets.Children.Add(b);
         }

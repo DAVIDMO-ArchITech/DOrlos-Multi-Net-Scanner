@@ -19,7 +19,7 @@ public sealed class ScanOptions
 
     // Ports
     public bool ScanPorts { get; set; } = true;
-    public string Ports { get; set; } = PortCatalog.DefaultPorts;
+    public string Ports { get; set; } = PortLists.Standard.Ports;
     public int PortTimeoutMs { get; set; } = 700;
     public int PortParallelPerHost { get; set; } = 8;
     public bool ReportFilteredPorts { get; set; }
@@ -56,12 +56,12 @@ public sealed class ScanOptions
         switch (name)
         {
             case "Fast":
-                o.Ports = PortCatalog.Presets[0].Ports; o.PingTimeoutMs = 500; o.PortTimeoutMs = 400;
+                o.Ports = PortLists.Quick.Ports; o.PingTimeoutMs = 500; o.PortTimeoutMs = 400;
                 o.Snmp = false; o.Shares = false; o.Upnp = true; o.DnsTimeoutMs = 1500; o.ProbeTimeoutMs = 900;
                 o.Agents = Math.Clamp(Environment.ProcessorCount * 48, 128, 1024);
                 break;
             case "Deep":
-                o.Ports = PortCatalog.Presets[2].Ports; o.PingCount = 3; o.PingTimeoutMs = 1200; o.PortTimeoutMs = 1200;
+                o.Ports = PortLists.Deep.Ports; o.PingCount = 3; o.PingTimeoutMs = 1200; o.PortTimeoutMs = 1200;
                 o.ReportFilteredPorts = true; o.ProbeTimeoutMs = 2500; o.DnsTimeoutMs = 4000;
                 o.Agents = Math.Clamp(Environment.ProcessorCount * 16, 32, 256);
                 break;

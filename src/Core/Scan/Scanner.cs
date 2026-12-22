@@ -13,6 +13,56 @@ public sealed record ScanProgress(long Done, long Total, int Alive, int ActiveAg
 public sealed record ScanSummary(long Scanned, int Alive, TimeSpan Elapsed, bool Cancelled);
 
 /// <summary>
+/// Network-safety limits shared by every scan running at the same time (several scan plans), so two plans together
+/// never put more pings, ARP requests or sockets in the air than one scan would.
+/// </summary>
+public sealed class ScanLimits(int pings, int arps, int sockets)
+{
+    public SemaphoreSlim PingGate { get; } = new(Math.Clamp(pings, 1, 1024));
+    public SemaphoreSlim ArpGate { get; } = new(Math.Clamp(arps, 1, 1024));
+    public SemaphoreSlim Sockets { get; } = new(Math.Clamp(sockets, 256, 3000));
+    internal int SocketCount = Math.Clamp(sockets, 256, 3000);
+}
+
+/// <summary>
+/// One set of limits for every scan running in this app at the same time (one per tab). The first scan to start
+/// sets the ping and ARP limits; each scan that joins adds its share of sockets, up to the 3,000 cap.
+/// </summary>
+public static class SharedScanLimits
+{
+    private static readonly Lock Gate = new();
+    private static ScanLimits? _current;
+    private static int _users;
+
+    public static ScanLimits Acquire(ScanOptions o, long addresses)
+    {
+        int agents = (int)Math.Clamp(o.Agents, 1, Math.Max(1, Math.Min(4096, addresses)));
+        lock (Gate)
+        {
+            if (_current == null)
+            {
+                _current = new ScanLimits(o.MaxPingsInFlight, o.MaxArpInFlight, agents * 8);
+                PortScanner.GlobalSockets = _current.Sockets;
+            }
+            else
+            {
+                int more = Math.Min(agents * 8, 3000 - _current.SocketCount);
+                if (more > 0) { _current.Sockets.Release(more); _current.SocketCount += more; }
+            }
+            _users++;
+            ThreadPool.GetMinThreads(out int minWorker, out int minIo);
+            ThreadPool.SetMinThreads(Math.Min(minWorker + agents + 16, 1024), minIo); // ARP lookups block a thread each
+            return _current;
+        }
+    }
+
+    public static void Release()
+    {
+        lock (Gate) { if (--_users <= 0) { _users = 0; _current = null; } }
+    }
+}
+
+/// <summary>
 /// The scan engine. A pool of agents (parallel workers) pulls addresses from a queue that deals addresses
 /// round-robin from every target, so several subnets are scanned at the same time. For each address:
 ///   1. discovery: ping + ARP + a few TCP ports, all at once (a device only has to answer one of them)
@@ -32,7 +82,9 @@ public sealed class Scanner
     private long _done;
     private int _alive, _active;
 
-    public async Task<ScanSummary> RunAsync(ParsedTargets targets, ScanOptions o, CancellationToken ct)
+    /// <param name="source">The adapter to scan from (null or automatic = Windows picks by route).</param>
+    /// <param name="limits">Limits shared with other scans running at the same time; null = this scan's own.</param>
+    public async Task<ScanSummary> RunAsync(ParsedTargets targets, ScanOptions o, CancellationToken ct, ScanSource? source = null, ScanLimits? limits = null)
     {
         var sw = Stopwatch.StartNew();
         _done = 0; _alive = 0; _active = 0;
@@ -40,14 +92,18 @@ public sealed class Scanner
         long total = ranges.Sum(r => r.Count);
 
         int agents = (int)Math.Clamp(o.Agents, 1, Math.Max(1, Math.Min(4096, total)));
-        ThreadPool.GetMinThreads(out int minWorker, out int minIo);
-        ThreadPool.SetMinThreads(Math.Max(minWorker, Math.Min(agents + 16, 1024)), minIo); // ARP lookups block a thread each
-        PortScanner.GlobalSockets = new SemaphoreSlim(Math.Clamp(agents * 8, 256, 3000));
-
-        var ctx = new Context(o, LocalNetworks.Get(), Arp.ReadCache(), targets)
+        if (limits == null)
         {
-            PingGate = new SemaphoreSlim(Math.Clamp(o.MaxPingsInFlight, 1, 1024)),
-            ArpGate = new SemaphoreSlim(Math.Clamp(o.MaxArpInFlight, 1, 1024)),
+            ThreadPool.GetMinThreads(out int minWorker, out int minIo);
+            ThreadPool.SetMinThreads(Math.Max(minWorker, Math.Min(agents + 16, 1024)), minIo); // ARP lookups block a thread each
+            limits = new ScanLimits(o.MaxPingsInFlight, o.MaxArpInFlight, agents * 8);
+            PortScanner.GlobalSockets = limits.Sockets;
+        }
+
+        var ctx = new Context(o, LocalNetworks.Get(), Arp.ReadCache(), targets, source ?? ScanSource.Automatic)
+        {
+            PingGate = limits.PingGate,
+            ArpGate = limits.ArpGate,
         };
         using var web = o.WebDetect ? new WebProbe(Math.Max(1500, o.ProbeTimeoutMs)) : null;
         using var ssdp = o.Upnp ? new Ssdp() : null;
@@ -135,10 +191,14 @@ public sealed class Scanner
 
     // ── One host ──────────────────────────────────────────────────────────────
 
-    private sealed class Context(ScanOptions o, List<LocalNetwork> locals, Dictionary<uint, ulong> arpCache, ParsedTargets targets)
+    private sealed class Context(ScanOptions o, List<LocalNetwork> locals, Dictionary<uint, ulong> arpCache, ParsedTargets targets, ScanSource source)
     {
         public readonly ScanOptions O = o;
         public readonly List<LocalNetwork> Locals = locals;
+        public readonly ScanSource Source = source;
+        /// <summary>The directly attached network this address is on, as seen from the plan's adapter (any adapter when automatic).</summary>
+        public LocalNetwork? LocalFor(uint ip) =>
+            Source.IsAutomatic ? Locals.FirstOrDefault(n => n.Contains(ip)) : Source.Networks.FirstOrDefault(n => n.Contains(ip));
         public readonly HashSet<uint> LocalIps = locals.Select(l => l.Address).ToHashSet();
         public readonly HashSet<uint> Gateways = locals.Where(l => l.Gateway != 0).Select(l => l.Gateway).ToHashSet();
         public readonly Dictionary<uint, ulong> ArpCache = arpCache;
@@ -171,14 +231,15 @@ public sealed class Scanner
         var sw = Stopwatch.StartNew();
         var o = c.O;
         var h = new HostResult { IpValue = ip, Subnet = c.LabelFor(ip), ScannedAt = DateTime.Now, Status = HostStatus.Dead };
-        var local = c.Locals.FirstOrDefault(n => n.Contains(ip));
+        var local = c.LocalFor(ip);
+        uint src = c.Source.AddressFor(ip);
         h.IsThisPc = c.LocalIps.Contains(ip);
         h.IsGateway = c.Gateways.Contains(ip);
 
         // 1) Discovery: all methods at once
-        var pingTask = o.PingCount > 0 ? Gated(c.PingGate, () => Pinger.PingAsync(ip, o.PingCount, o.PingTimeoutMs, ct), ct) : Task.FromResult(new PingResult(0, 0, null, null, null, null));
+        var pingTask = o.PingCount > 0 ? Gated(c.PingGate, () => Pinger.PingAsync(ip, o.PingCount, o.PingTimeoutMs, ct, src), ct) : Task.FromResult(new PingResult(0, 0, null, null, null, null));
         var tcpTask = o.UseTcpDiscovery && c.DiscoveryPorts.Count > 0
-            ? PortScanner.ScanAsync(ip, c.DiscoveryPorts, Math.Min(o.PortTimeoutMs, 900), c.DiscoveryPorts.Count, ct)
+            ? PortScanner.ScanAsync(ip, c.DiscoveryPorts, Math.Min(o.PortTimeoutMs, 900), c.DiscoveryPorts.Count, ct, src)
             : Task.FromResult((new List<int>(), new List<int>(), new List<int>()));
         await pingTask;
 
@@ -190,7 +251,7 @@ public sealed class Scanner
             var (state, nmac) = Arp.GetNeighbor(ip, local.InterfaceIndex);
             if (state is Arp.NeighborState.Reachable or Arp.NeighborState.Permanent && nmac != null) arpMac = nmac;
             else if (state is Arp.NeighborState.Stale or Arp.NeighborState.Probe or Arp.NeighborState.Delay or Arp.NeighborState.Missing || o.PingCount == 0)
-                arpMac = await Gated(c.ArpGate, () => Arp.ResolveAsync(ip, ct), ct);
+                arpMac = await Gated(c.ArpGate, () => Arp.ResolveAsync(ip, ct, local.Address), ct);
         }
         await tcpTask;
 
@@ -218,7 +279,7 @@ public sealed class Scanner
 
         // 2) Identification: all at once
         var portsTask = o.ScanPorts && c.Ports.Count > 0
-            ? PortScanner.ScanAsync(ip, c.Ports.Except(tcpOpen).Except(tcpClosed).ToList(), o.PortTimeoutMs, o.PortParallelPerHost, ct)
+            ? PortScanner.ScanAsync(ip, c.Ports.Except(tcpOpen).Except(tcpClosed).ToList(), o.PortTimeoutMs, o.PortParallelPerHost, ct, src)
             : Task.FromResult((new List<int>(), new List<int>(), new List<int>()));
         var dnsTask = o.ResolveDns ? ReverseDnsAsync(ip, o.DnsTimeoutMs, ct) : Task.FromResult<string?>(null);
         var nbTask = o.NetBios ? NetBios.QueryAsync(ip, o.ProbeTimeoutMs, ct) : Task.FromResult<NetBiosInfo?>(null);
@@ -235,7 +296,7 @@ public sealed class Scanner
         var retry = responsive && filtered.Count <= 64 ? filtered : filtered.Where(RetryPorts.Contains).ToList();
         if (retry.Count > 0 && (responsive || h.FoundBy.Contains("Ping")))
         {
-            var (open2, _, _) = await PortScanner.ScanAsync(ip, retry, Math.Max(o.PortTimeoutMs, 1000), 4, ct);
+            var (open2, _, _) = await PortScanner.ScanAsync(ip, retry, Math.Max(o.PortTimeoutMs, 1000), 4, ct, src);
             open = open.Concat(open2).ToList();
             filtered = filtered.Except(open2).ToList();
         }

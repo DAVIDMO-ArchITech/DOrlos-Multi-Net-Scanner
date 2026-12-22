@@ -18,10 +18,12 @@ public sealed record PingResult(int Sent, int Received, double? AvgMs, int? MinM
     public double LossPercent => Sent == 0 ? 0 : 100.0 * (Sent - Received) / Sent;
 }
 
-public static class Pinger
+public static partial class Pinger
 {
-    public static async Task<PingResult> PingAsync(uint ip, int count, int timeoutMs, CancellationToken ct)
+    /// <param name="source">The local address to send from (0 = let Windows pick by route).</param>
+    public static async Task<PingResult> PingAsync(uint ip, int count, int timeoutMs, CancellationToken ct, uint source = 0)
     {
+        if (source != 0) return await Task.Run(() => PingFrom(source, ip, count, timeoutMs, ct), ct);
         var addr = IpUtil.ToIp(ip);
         var times = new List<long>();
         int? ttl = null;
@@ -41,9 +43,60 @@ public static class Pinger
             catch (PingException) { }
             catch (OperationCanceledException) { throw; }
         }
-        return times.Count == 0
-            ? new PingResult(count, 0, null, null, null, null)
-            : new PingResult(count, times.Count, times.Average(), (int)times.Min(), (int)times.Max(), ttl);
+        return Result(count, times, ttl);
+    }
+
+    private static PingResult Result(int count, List<long> times, int? ttl) => times.Count == 0
+        ? new PingResult(count, 0, null, null, null, null)
+        : new PingResult(count, times.Count, times.Average(), (int)times.Min(), (int)times.Max(), ttl);
+
+    [LibraryImport("iphlpapi.dll")]
+    private static partial nint IcmpCreateFile();
+
+    [LibraryImport("iphlpapi.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IcmpCloseHandle(nint handle);
+
+    [LibraryImport("iphlpapi.dll")]
+    private static unsafe partial uint IcmpSendEcho2Ex(nint handle, nint evt, nint apcRoutine, nint apcContext, uint sourceAddress, uint destinationAddress,
+                                                       byte* requestData, ushort requestSize, byte* requestOptions, byte* replyBuffer, uint replySize, uint timeout);
+
+    /// <summary>
+    /// Pings from a chosen local address, so a scan plan tied to an adapter really leaves through that adapter
+    /// (System.Net.NetworkInformation.Ping can't choose its source). Blocks while waiting; call it off the UI thread.
+    /// </summary>
+    private static unsafe PingResult PingFrom(uint source, uint ip, int count, int timeoutMs, CancellationToken ct)
+    {
+        var times = new List<long>();
+        int? ttl = null;
+        nint h = IcmpCreateFile();
+        if (h == -1 || h == 0) return Result(count, times, ttl);
+        try
+        {
+            // IP_OPTION_INFORMATION (x64: 16 bytes): Ttl, Tos, Flags, OptionsSize, then a pointer. Flags 2 = don't fragment.
+            byte* options = stackalloc byte[16];
+            new Span<byte>(options, 16).Clear();
+            options[0] = 128; options[2] = 2;
+            byte* data = stackalloc byte[32];
+            new Span<byte>(data, 32).Clear();
+            const int replySize = 256;
+            byte* reply = stackalloc byte[replySize];
+            uint src = IpUtil.ToNetworkOrder(source), dst = IpUtil.ToNetworkOrder(ip);
+            for (int i = 0; i < count && !ct.IsCancellationRequested; i++)
+            {
+                new Span<byte>(reply, replySize).Clear();
+                uint n = IcmpSendEcho2Ex(h, 0, 0, 0, src, dst, data, 32, options, reply, replySize, (uint)Math.Max(1, timeoutMs));
+                // ICMP_ECHO_REPLY (x64): Address @0, Status @4, RoundTripTime @8, DataSize @12, Data @16, Options @24 (Ttl first).
+                if (n > 0 && *(uint*)(reply + 4) == 0 && *(uint*)reply == dst)
+                {
+                    times.Add(*(uint*)(reply + 8));
+                    ttl ??= reply[24];
+                }
+            }
+        }
+        finally { IcmpCloseHandle(h); }
+        ct.ThrowIfCancellationRequested();
+        return Result(count, times, ttl);
     }
 }
 
@@ -56,13 +109,20 @@ public static class PortScanner
     /// <summary>Caps sockets in flight across all agents so Windows never runs out of local ports.</summary>
     public static SemaphoreSlim GlobalSockets { get; set; } = new(1500);
 
-    public static async Task<PortState> ProbeAsync(uint ip, int port, int timeoutMs, CancellationToken ct)
+    /// <param name="source">The local address to connect from (0 = let Windows pick by route).</param>
+    public static async Task<PortState> ProbeAsync(uint ip, int port, int timeoutMs, CancellationToken ct, uint source = 0)
     {
-        await GlobalSockets.WaitAsync(ct);
+        var sockets = GlobalSockets; // release the same gate we took, even if a new scan swaps it meanwhile
+        await sockets.WaitAsync(ct);
         try
         {
             using var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             s.LingerState = new LingerOption(true, 0); // close with RST: no TIME_WAIT pile-up on big scans
+            if (source != 0)
+            {
+                try { s.Bind(new IPEndPoint(IpUtil.ToIp(source), 0)); }
+                catch (SocketException) { return PortState.Filtered; } // the adapter lost that address mid-scan
+            }
             try { s.SetSocketOption(SocketOptionLevel.Tcp, (SocketOptionName)14 /* TCP_MAXRTMS */, timeoutMs); } catch { }
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(timeoutMs);
@@ -75,17 +135,17 @@ public static class PortScanner
             catch (SocketException) { return PortState.Filtered; }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return PortState.Filtered; }
         }
-        finally { GlobalSockets.Release(); }
+        finally { sockets.Release(); }
     }
 
     /// <summary>Scans the ports with up to <paramref name="parallel"/> connections at once to this host.</summary>
-    public static async Task<(List<int> Open, List<int> Closed, List<int> Filtered)> ScanAsync(uint ip, IReadOnlyList<int> ports, int timeoutMs, int parallel, CancellationToken ct)
+    public static async Task<(List<int> Open, List<int> Closed, List<int> Filtered)> ScanAsync(uint ip, IReadOnlyList<int> ports, int timeoutMs, int parallel, CancellationToken ct, uint source = 0)
     {
         var open = new List<int>(); var closed = new List<int>(); var filtered = new List<int>();
         var gate = new Lock();
         await Parallel.ForEachAsync(ports, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, parallel), CancellationToken = ct }, async (port, token) =>
         {
-            var st = await ProbeAsync(ip, port, timeoutMs, token);
+            var st = await ProbeAsync(ip, port, timeoutMs, token, source);
             lock (gate) (st == PortState.Open ? open : st == PortState.Closed ? closed : filtered).Add(port);
         });
         open.Sort(); closed.Sort(); filtered.Sort();

@@ -64,6 +64,33 @@ public static class InputDialog
     }
 }
 
+/// <summary>Asks the user to pick one of a few choices. Returns its index, or null when cancelled.</summary>
+public static class ChoiceDialog
+{
+    public static int? Ask(Window? owner, string title, string prompt, params (string Label, string Hint)[] choices)
+    {
+        var w = DialogUi.MakeWindow(owner, title, 460);
+        var root = new StackPanel { Margin = new Thickness(24) };
+        root.Children.Add(DialogUi.Text(prompt, 13));
+        var radios = new List<RadioButton>();
+        foreach (var (label, hint) in choices)
+        {
+            var r = new RadioButton { Content = label, GroupName = "choice", Margin = new Thickness(0, 12, 0, 0), IsChecked = radios.Count == 0 };
+            radios.Add(r);
+            root.Children.Add(r);
+            var h = DialogUi.Text(hint, 12);
+            h.Margin = new Thickness(28, 2, 0, 0);
+            h.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            root.Children.Add(h);
+        }
+        var ok = DialogUi.Primary("Continue");
+        ok.Click += (_, _) => w.DialogResult = true;
+        root.Children.Add(DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)));
+        w.Content = root;
+        return w.ShowDialog() == true ? radios.FindIndex(r => r.IsChecked == true) : null;
+    }
+}
+
 /// <summary>Confirms a remote shutdown or restart, with a delay, a message and a "force" option.</summary>
 public static class PowerDialog
 {

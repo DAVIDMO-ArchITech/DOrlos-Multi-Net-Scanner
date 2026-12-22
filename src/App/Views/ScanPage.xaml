@@ -38,7 +38,13 @@
                             </StackPanel>
                         </Button>
                     </DockPanel>
-                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding TargetsInfo}" Style="{StaticResource Muted}" Margin="2,5,0,0"/>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="2,5,0,0">
+                        <CheckBox DockPanel.Dock="Right" Content="Start every scan plan tab with this one" Margin="12,0,0,0" Padding="6,0,0,0" MinHeight="0"
+                                  VerticalAlignment="Center" IsChecked="{Binding Workspace.StartAll}"
+                                  Visibility="{Binding ShowStartAll, Converter={StaticResource BoolToVis}}"
+                                  ToolTip="When ticked, pressing Scan here starts every scan plan tab at the same time, and Stop here stops them all. Each tab keeps its own results."/>
+                        <TextBlock Text="{Binding TargetsInfo}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                    </DockPanel>
                     <TextBox x:Name="TargetsBox" Text="{Binding Targets, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
                              FontFamily="Cascadia Mono, Consolas" FontSize="13" MinHeight="62" MaxHeight="120" VerticalScrollBarVisibility="Auto"
                              IsEnabled="{Binding IsIdle}"/>
@@ -73,7 +79,7 @@
                         <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" Visibility="{Binding IsIdle, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="White"/>
-                                <TextBlock Text="Scan" Margin="8,0,0,0" FontSize="14"/>
+                                <TextBlock Text="{Binding ScanLabel}" Margin="8,0,0,0" FontSize="14"/>
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource PrimaryButton}" Command="{Binding StopCommand}" Background="{StaticResource DangerBrush}"
@@ -112,19 +118,19 @@
                            Visibility="{Binding Search, Converter={StaticResource EmptyToVis}}"/>
             </Grid>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
-                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="Live"
+                <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="Live"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Live}"/>
-                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5"
+                <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=New}">
                     <TextBlock><Run Text="New "/><Run Text="{Binding NewCount, Mode=OneWay}" Foreground="{StaticResource NewBrush}" FontWeight="SemiBold"/></TextBlock>
                 </RadioButton>
-                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="Open ports"
+                <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="Open ports"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Ports}"/>
-                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="Web pages"
+                <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="Web pages"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Web}"/>
-                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="Shared folders"
+                <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="Shared folders"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Shares}"/>
-                <RadioButton Style="{StaticResource NavItem}" GroupName="Show" Margin="0" Padding="10,5" Content="All addresses"
+                <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="All addresses"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=All}" Checked="ShowAll_Checked"
                              ToolTip="Also list addresses that didn't answer"/>
             </StackPanel>

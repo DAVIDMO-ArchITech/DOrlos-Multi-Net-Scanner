@@ -12,6 +12,9 @@ public sealed class HostResult : INotifyPropertyChanged
     public uint IpValue { get; init; }
     public string Ip => IpUtil.ToText(IpValue);
     public string Subnet { get; set; } = "";
+    /// <summary>The scan plan that found it, and the adapter that plan scanned from (empty = automatic).</summary>
+    public string Plan { get; set; } = "";
+    public string Adapter { get; set; } = "";
 
     public HostStatus Status { get; set; }
     public bool IsAlive => Status == HostStatus.Alive;
@@ -82,7 +85,7 @@ public sealed class HostResult : INotifyPropertyChanged
     [JsonIgnore] public string SharesText => string.Join(", ", Shares);
     [JsonIgnore] public string WebText => string.Join(" · ", Web.Select(w => w.Title ?? w.Server ?? $"HTTP {w.Status}").Distinct());
     [JsonIgnore] public string BannersText => string.Join(" · ", Banners.Select(b => $"{b.Key}: {b.Value}"));
-    [JsonIgnore] public string ServicesText => string.Join(", ", OpenPorts.Select(PortCatalog.Short).Where(s => s != null).Distinct());
+    [JsonIgnore] public string ServicesText => string.Join(", ", OpenPorts.Select(p => PortDatabase.Shared.Short(p)).Where(s => s != null).Distinct());
     [JsonIgnore] public string Model => FirstOf(UpnpModel, SnmpModel) ?? "";
     [JsonIgnore] public string PingText => PingMs is double p ? (p < 1 ? "<1 ms" : $"{p:0} ms") : "";
     [JsonIgnore] public uint SortKey => IpValue;

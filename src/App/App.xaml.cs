@@ -10,6 +10,8 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // "Update from the internet" keeps its newer MAC database here, as it always has.
+        OuiDatabase.UserDbPath = System.IO.Path.Combine(Services.AppSettings.Folder, "oui.db");
         // Command-line mode: scan, write a file, exit (no window).
         if (Services.Cli.IsCliRequest(e.Args))
         {

@@ -14,6 +14,11 @@ public sealed class Favorite
 public sealed class AppSettings
 {
     public string Theme { get; set; } = "System";
+    /// <summary>Every scan plan (tab), in order, with its networks, profile and options. Saved with the rest in the Settings PlanBook.</summary>
+    public List<ScanPlan> Plans { get; set; } = new();
+    /// <summary>The first scan plan's "Start every scan plan tab with this one" box.</summary>
+    public bool StartAllTabs { get; set; }
+    /// <summary>Before scan plans (1.0): one target list, profile and option set. Moved into the first plan on load.</summary>
     public string Targets { get; set; } = "";
     public string Profile { get; set; } = "Standard";
     public ScanOptions Options { get; set; } = new();
@@ -48,12 +53,23 @@ public sealed class AppSettings
                 if (s != null)
                 {
                     if (s.Openers.Count == 0) s.Openers = Opener.Defaults();
+                    s.MigratePlans();
                     return s;
                 }
             }
         }
         catch { /* a damaged settings file just means defaults */ }
-        return new AppSettings();
+        var fresh = new AppSettings();
+        fresh.MigratePlans();
+        return fresh;
+    }
+
+    /// <summary>Makes sure there is at least one tab; settings from 1.0 become "Scan plan 1".</summary>
+    private void MigratePlans()
+    {
+        if (Plans.Count > 0) return;
+        Plans.Add(new ScanPlan { Name = "Scan plan 1", Targets = Targets, Profile = Profile, Options = Options });
+        Targets = "";
     }
 
     public void Save()

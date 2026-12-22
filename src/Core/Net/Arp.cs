@@ -46,18 +46,18 @@ public static partial class Arp
     }
 
     /// <summary>Asks the device for its MAC. Blocks for up to ~1–3 s when nobody answers, so call it off the UI thread.</summary>
-    public static unsafe ulong? Resolve(uint ip)
+    public static unsafe ulong? Resolve(uint ip, uint source = 0)
     {
         byte* mac = stackalloc byte[8];
         uint len = 8;
-        int rc = SendARP(IpUtil.ToNetworkOrder(ip), 0, mac, ref len);
+        int rc = SendARP(IpUtil.ToNetworkOrder(ip), source == 0 ? 0 : IpUtil.ToNetworkOrder(source), mac, ref len);
         if (rc != 0 || len < 6) return null;
         ulong v = MacAddress.FromBytes(new ReadOnlySpan<byte>(mac, 6));
         return MacAddress.IsUsable(v) ? v : null;
     }
 
-    public static Task<ulong?> ResolveAsync(uint ip, CancellationToken ct) =>
-        Task.Factory.StartNew(() => Resolve(ip), ct, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
+    public static Task<ulong?> ResolveAsync(uint ip, CancellationToken ct, uint source = 0) =>
+        Task.Factory.StartNew(() => Resolve(ip, source), ct, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
 
     /// <summary>The Windows ARP cache (IP → MAC). Read once at scan start to fill MACs instantly.</summary>
     public static Dictionary<uint, ulong> ReadCache()

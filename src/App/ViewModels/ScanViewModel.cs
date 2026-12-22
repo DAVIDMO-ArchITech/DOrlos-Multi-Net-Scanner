@@ -17,9 +17,12 @@ public sealed partial class TypeChip : ObservableObject
     [ObservableProperty] private bool _isChecked;
 }
 
+/// <summary>One scan plan (a tab): its own networks, profile and options (a <see cref="ScanPlan"/>), and its own results.</summary>
 public sealed partial class ScanViewModel : ObservableObject
 {
     public AppSettings Settings => AppSettings.Current;
+    public ScanWorkspace Workspace { get; }
+    public ScanPlan Plan { get; }
 
     /// <summary>Rows in the grid: live devices (plus silent addresses when "show all" is on).</summary>
     public ObservableCollection<HostResult> Hosts { get; } = new();
@@ -33,9 +36,8 @@ public sealed partial class ScanViewModel : ObservableObject
     private readonly DispatcherTimer _drain;
     private Scanner? _scanner;
     private CancellationTokenSource? _cts;
-    private KnownDevices _known = KnownDevices.Load();
+    private KnownDevices _known => Workspace.Known;
     private bool _knownWasEmpty;
-    private ParsedTargets? _lastTargets;
     private bool _suppressChipFilter;
 
     [ObservableProperty] private string _targets;
@@ -56,6 +58,22 @@ public sealed partial class ScanViewModel : ObservableObject
     [ObservableProperty] private int _visibleCount;
     [ObservableProperty] private string _targetsInfo = "";
     [ObservableProperty] private bool _showDead;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsFirst), nameof(ShowStartAll), nameof(ScanLabel), nameof(CanClose))] private int _number;
+    [ObservableProperty] private string _name;
+    [ObservableProperty] private bool _isSelected;
+
+    public bool IsFirst => Number == 1;
+    public bool CanClose => !IsFirst;
+    /// <summary>The "Start every scan plan tab with this one" box shows on the first plan once there's more than one plan.</summary>
+    public bool ShowStartAll => IsFirst && Workspace.HasManyTabs;
+    public string ScanLabel => ShowStartAll && Workspace.StartAll ? "Scan all plans" : "Scan";
+
+    /// <summary>Tabs were added, removed or "Start all" changed.</summary>
+    public void TabsChanged()
+    {
+        OnPropertyChanged(nameof(ShowStartAll));
+        OnPropertyChanged(nameof(ScanLabel));
+    }
 
     public bool IsIdle => !IsScanning;
     public bool HasSelection => Selected != null;
@@ -65,13 +83,16 @@ public sealed partial class ScanViewModel : ObservableObject
 
     public event Action? ScanFinished;
 
-    public ScanViewModel()
+    public ScanViewModel(ScanWorkspace workspace, ScanPlan plan, bool fillTargets)
     {
-        _targets = Settings.Targets;
-        _profile = Settings.Profile;
-        _agents = Settings.Options.Agents;
+        Workspace = workspace;
+        Plan = plan;
+        _name = plan.Name;
+        _targets = plan.Targets;
+        _profile = plan.Profile;
+        _agents = plan.Options.Agents;
         _showDead = Settings.ShowDead;
-        if (string.IsNullOrWhiteSpace(_targets))
+        if (fillTargets && string.IsNullOrWhiteSpace(_targets))
             _targets = string.Join(Environment.NewLine, Networks.Where(n => !n.IsVirtual && n.Gateway != 0).Select(LocalNetworks.SuggestedTarget).Distinct());
 
         View = CollectionViewSource.GetDefaultView(Hosts);
@@ -88,23 +109,25 @@ public sealed partial class ScanViewModel : ObservableObject
 
     partial void OnTargetsChanged(string value)
     {
-        Settings.Targets = value;
+        Plan.Targets = value;
+        Settings.Save();
         _ = UpdateTargetsInfoAsync();
     }
 
     partial void OnProfileChanged(string value)
     {
-        Settings.Profile = value;
+        Plan.Profile = value;
         if (value is "Fast" or "Standard" or "Deep")
         {
-            var keepCores = Settings.Options.CpuCores;
-            Settings.Options = ScanOptions.Profile(value);
-            Settings.Options.CpuCores = keepCores;
-            Agents = Settings.Options.Agents;
+            var keepCores = Plan.Options.CpuCores;
+            Plan.Options = ScanOptions.Profile(value);
+            Plan.Options.CpuCores = keepCores;
+            Agents = Plan.Options.Agents;
         }
     }
 
-    partial void OnAgentsChanged(int value) => Settings.Options.Agents = Math.Clamp(value, 1, 4096);
+    partial void OnAgentsChanged(int value) => Plan.Options.Agents = Math.Clamp(value, 1, 4096);
+    partial void OnNameChanged(string value) { Plan.Name = value; Settings.Save(); }
     partial void OnSearchChanged(string value) => RefreshFilter();
     partial void OnShowChanged(string value) => RefreshFilter();
 
@@ -151,19 +174,22 @@ public sealed partial class ScanViewModel : ObservableObject
 
     // ── Scanning ──────────────────────────────────────────────────────────────
 
+    /// <summary>The Scan button: this plan, or every plan when it's the first plan and "Start every scan plan tab with this one" is ticked.</summary>
     [RelayCommand]
-    public async Task StartAsync()
+    public Task StartAsync() => IsFirst && Workspace.StartAll && Workspace.Tabs.Count > 1 ? Workspace.StartAllAsync() : StartThisAsync();
+
+    /// <summary>Scans this tab only.</summary>
+    public async Task StartThisAsync()
     {
         if (IsScanning) return;
-        var targets = await TargetParser.ParseAsync(Targets, Settings.Options.SkipNetworkAndBroadcast);
+        var targets = await TargetParser.ParseAsync(Targets, Plan.Options.SkipNetworkAndBroadcast);
         if (targets.Count == 0)
         {
             Status = targets.Errors.Count > 0 ? "Can't scan: " + string.Join("; ", targets.Errors) : "Add something to scan first.";
             return;
         }
         Clear();
-        _lastTargets = targets;
-        await RunAsync(targets, Settings.Options.Clone(), isRescan: false);
+        await RunAsync(targets, Plan.Options.Clone(), isRescan: false);
     }
 
     /// <summary>Scans the selected rows again, keeping everything else.</summary>
@@ -172,7 +198,7 @@ public sealed partial class ScanViewModel : ObservableObject
         if (IsScanning || hosts.Count == 0) return;
         var ranges = hosts.Select(h => new IpRange(h.IpValue, h.IpValue)).ToList();
         var targets = new ParsedTargets([new TargetSpec("rescan", hosts.Count == 1 ? hosts[0].Subnet : "rescan", ranges)], []);
-        var o = Settings.Options.Clone();
+        var o = Plan.Options.Clone();
         o.TreatAllAsAlive = false;
         await RunAsync(targets, o, isRescan: true, keepSubnets: hosts.ToDictionary(h => h.IpValue, h => h.Subnet));
     }
@@ -186,7 +212,7 @@ public sealed partial class ScanViewModel : ObservableObject
         CpuLimit.Apply(o.CpuCores);
         _knownWasEmpty = _known.IsEmpty;
         _scanner = new Scanner();
-        _scanner.HostCompleted += h => _incoming.Enqueue(h);
+        _scanner.HostCompleted += h => { h.Plan = Name; h.Adapter = Plan.Adapter; _incoming.Enqueue(h); };
         _scanner.Progress += p => System.Windows.Application.Current.Dispatcher.BeginInvoke(() => OnProgress(p));
         _cts = new CancellationTokenSource();
         IsScanning = true; IsPaused = false;
@@ -194,10 +220,14 @@ public sealed partial class ScanViewModel : ObservableObject
         Status = isRescan ? $"Rescanning {targets.Count} device(s)…" : $"Scanning {targets.Count:N0} addresses with {o.Agents} agents…";
         _drain.Start();
         ScanSummary? sum = null;
-        try { sum = await Task.Run(() => _scanner.RunAsync(targets, o, _cts.Token)); }
+        // Scan plans running at the same time share one set of ping, ARP and socket limits.
+        var limits = SharedScanLimits.Acquire(o, targets.Count);
+        var source = ScanSource.Resolve(Plan.Adapter, LocalNetworks.Get()) ?? ScanSource.Automatic;
+        try { sum = await Task.Run(() => _scanner.RunAsync(targets, o, _cts.Token, source, limits)); }
         catch (Exception ex) { Status = "Scan stopped: " + ex.Message; }
         finally
         {
+            SharedScanLimits.Release();
             _drain.Stop();
             Drain();
             IsScanning = false; IsPaused = false;
@@ -228,8 +258,15 @@ public sealed partial class ScanViewModel : ObservableObject
 
     private static string Fmt(TimeSpan t) => t.TotalSeconds < 60 ? $"{t.TotalSeconds:0.0} s" : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min {t.Seconds} s" : $"{(int)t.TotalHours} h {t.Minutes} min";
 
+    /// <summary>Stop: this plan, or every plan when this is the first plan and "Start every scan plan tab with this one" is ticked.</summary>
     [RelayCommand]
-    public void Stop() => _cts?.Cancel();
+    public void Stop()
+    {
+        if (IsFirst && Workspace.StartAll) Workspace.StopAll();
+        else StopThis();
+    }
+
+    public void StopThis() => _cts?.Cancel();
 
     [RelayCommand]
     public void PauseResume()
@@ -369,12 +406,13 @@ public sealed partial class ScanViewModel : ObservableObject
         (visibleOnly ? View.Cast<HostResult>() : _byIp.Values.Concat(ShowDead ? _dead : []).OrderBy(h => h.IpValue)).ToList();
 
     public void SaveScan(string path) =>
-        new ScanFile { Targets = Targets, Hosts = _byIp.Values.Concat(_dead).OrderBy(h => h.IpValue).ToList() }.Save(path);
+        new ScanFile { Targets = Targets, Plans = [Plan], Hosts = _byIp.Values.Concat(_dead).OrderBy(h => h.IpValue).ToList() }.Save(path);
 
-    public void OpenScan(string path)
+    /// <param name="restoreTargets">Put the file's networks in this tab's box (false for the demo, so your own list stays).</param>
+    public void OpenScan(string path, bool restoreTargets = true)
     {
         var file = ScanFile.Load(path);
-        if (!string.IsNullOrWhiteSpace(file.Targets)) Targets = file.Targets.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
+        if (restoreTargets && !string.IsNullOrWhiteSpace(file.Targets)) Targets = file.Targets.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
         Clear();
         foreach (var h in file.Hosts) _incoming.Enqueue(h);
         var keepNew = Settings.TrackNewDevices;
@@ -424,5 +462,5 @@ public sealed partial class ScanViewModel : ObservableObject
 
     public KnownDevices Known => _known;
     public List<KnownDevices.Device> MissingDevices { get; private set; } = [];
-    public void ReloadKnown() => _known = KnownDevices.Load();
+    public void ReloadKnown() => Workspace.ReloadKnown();
 }

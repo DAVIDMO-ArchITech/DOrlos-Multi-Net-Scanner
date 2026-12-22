@@ -12,8 +12,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Offline MAC vendor database, built by tools/OuiBuilder (see Data/README.md) -->
-    <EmbeddedResource Include="Data\oui.db" LogicalName="MultiNetScanner.oui.db" />
+    <!-- D.Orlo's Network Engine: the offline MAC maker database (oui.db), MAC helpers, device types and maker rules,
+         shared with IT.Show. Clone DOrlos-Network-Engine next to this repo (C:\projects\DOrlos-Network-Engine). -->
+    <ProjectReference Include="..\..\..\DOrlos-Network-Engine\src\Engine\DOrlos.Network.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="DOrlos.Network" />
   </ItemGroup>
 
 </Project>

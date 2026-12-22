@@ -57,6 +57,7 @@ public static class Exporter
         ("UPnP model", h => h.Upnp is { } u ? $"{u.Manufacturer} {u.Model} {u.ModelNumber}".Trim() : null),
         ("Found by", h => string.Join(" + ", h.FoundBy)),
         ("Subnet", h => h.Subnet),
+        ("Scan", h => h.Plan),
         ("New device", h => h.IsNew ? "Yes" : ""),
         ("Comment", h => h.Comment),
         ("Scanned", h => h.ScannedAt.ToString("yyyy-MM-dd HH:mm:ss")),
@@ -168,7 +169,7 @@ public static class Exporter
         {
             sb.Append($"<tr class=\"{(h.IsAlive ? "" : "dead")}\"><td class=\"mono\">{E(h.Ip)}</td><td>{E(h.Name)}{(h.IsNew ? " <span class=\"new\">NEW</span>" : "")}</td>");
             sb.Append($"<td>{E(h.DeviceTypeName)}</td><td class=\"mono\">{E(h.Mac)}</td><td>{E(h.Vendor)}</td><td>{E(h.PingText)}</td>");
-            sb.Append($"<td>{E(string.Join(", ", h.OpenPorts.Select(PortCatalog.Describe)))}</td><td>{E(string.Join(" · ", new[] { h.WebText, h.SharesText }.Where(s => s.Length > 0)))}</td><td>{E(h.Comment)}</td></tr>");
+            sb.Append($"<td>{E(string.Join(", ", h.OpenPorts.Select(p => PortDatabase.Shared.Describe(p))))}</td><td>{E(string.Join(" · ", new[] { h.WebText, h.SharesText }.Where(s => s.Length > 0)))}</td><td>{E(h.Comment)}</td></tr>");
         }
         sb.Append("</tbody></table><footer>Made with D.Orlo's Multi-Net Scanner</footer></body></html>");
         return sb.ToString();
@@ -181,7 +182,10 @@ public sealed class ScanFile
     public string App { get; set; } = "D.Orlo's Multi-Net Scanner";
     public int Version { get; set; } = 1;
     public DateTime Saved { get; set; } = DateTime.Now;
+    /// <summary>Every plan's targets, one per line (what older versions read).</summary>
     public string Targets { get; set; } = "";
+    /// <summary>The scan plans used, with their adapters and options. Empty in scans saved before scan plans.</summary>
+    public List<ScanPlan> Plans { get; set; } = new();
     public List<HostResult> Hosts { get; set; } = new();
 
     public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Exporter.JsonOptions));

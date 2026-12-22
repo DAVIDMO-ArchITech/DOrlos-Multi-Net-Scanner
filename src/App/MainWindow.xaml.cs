@@ -12,19 +12,64 @@ namespace MultiNetScanner;
 
 public partial class MainWindow : Window
 {
-    private readonly ScanViewModel _vm = new();
-    private readonly ScanPage _scanPage;
+    private readonly ScanWorkspace _ws = new();
+    /// <summary>One Scan page per scan plan (tab), made the first time the tab is opened.</summary>
+    private readonly Dictionary<ScanViewModel, ScanPage> _pages = new();
     private LookupPage? _lookupPage;
     private ToolsPage? _toolsPage;
     private SettingsPage? _settingsPage;
     private AppSettings Settings => AppSettings.Current;
 
+    /// <summary>The scan plan whose tab is open.</summary>
+    private ScanViewModel _vm => _ws.Current;
+    private ScanPage _scanPage => PageFor(_ws.Current);
+
+    private ScanPage PageFor(ScanViewModel vm)
+    {
+        if (!_pages.TryGetValue(vm, out var page)) _pages[vm] = page = new ScanPage(vm);
+        return page;
+    }
+
+    /// <summary>Every scan plan reports to the taskbar, even one whose tab was never opened ("Start every scan plan tab with this one").</summary>
+    private readonly HashSet<ScanViewModel> _hooked = new();
+    private void HookTabs()
+    {
+        foreach (var vm in _ws.Tabs.Where(t => _hooked.Add(t)))
+        {
+            vm.PropertyChanged += Vm_PropertyChanged;
+            vm.ScanFinished += () => { if (!IsActive && !_ws.AnyScanning) FlashTaskbar(); };
+        }
+        foreach (var gone in _hooked.Where(t => !_ws.Tabs.Contains(t)).ToList())
+        {
+            gone.PropertyChanged -= Vm_PropertyChanged;
+            _hooked.Remove(gone);
+            _pages.Remove(gone);
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
-        DataContext = _vm;
-        _scanPage = new ScanPage(_vm);
+        DataContext = _ws;
         PageHost.Content = _scanPage;
+        HookTabs();
+        _ws.Tabs.CollectionChanged += (_, _) => HookTabs();
+        _ws.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(ScanWorkspace.Current)) return;
+            var page = _scanPage;
+            page.ApplyColumnVisibility();
+            page.ShowDetails(Settings.ShowDetails);
+            if (NavScan.IsChecked == true) PageHost.Content = page;
+            else NavScan.IsChecked = true;
+            UpdateTaskbar();
+        };
+        _ws.TabsReplaced += () =>
+        {
+            HookTabs();
+            PageHost.Content = _scanPage;
+            NavScan.IsChecked = true;
+        };
 
         Width = Settings.WindowWidth; Height = Settings.WindowHeight;
         if (Settings.Maximized) WindowState = WindowState.Maximized;
@@ -32,11 +77,6 @@ public partial class MainWindow : Window
         CheckTheme();
         UpdateDbInfo();
 
-        _vm.PropertyChanged += Vm_PropertyChanged;
-        _vm.ScanFinished += () =>
-        {
-            if (!IsActive) FlashTaskbar();
-        };
 
         InputBindings.Add(new KeyBinding(new RelayCommand(() => _scanPage.OpenScan()), Key.O, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(new RelayCommand(() => _scanPage.SaveScan()), Key.S, ModifierKeys.Control));
@@ -67,11 +107,98 @@ public partial class MainWindow : Window
             case nameof(ScanViewModel.Progress):
             case nameof(ScanViewModel.IsScanning):
             case nameof(ScanViewModel.IsPaused):
-                Taskbar.ProgressState = !_vm.IsScanning ? TaskbarItemProgressState.None
-                    : _vm.IsPaused ? TaskbarItemProgressState.Paused : TaskbarItemProgressState.Normal;
-                Taskbar.ProgressValue = _vm.Progress;
+                UpdateTaskbar();
                 break;
         }
+    }
+
+    /// <summary>The taskbar shows every running scan plan together: the average of their progress.</summary>
+    private void UpdateTaskbar()
+    {
+        var running = _ws.Tabs.Where(t => t.IsScanning).ToList();
+        Taskbar.ProgressState = running.Count == 0 ? TaskbarItemProgressState.None
+            : running.All(t => t.IsPaused) ? TaskbarItemProgressState.Paused : TaskbarItemProgressState.Normal;
+        Taskbar.ProgressValue = running.Count == 0 ? 0 : running.Average(t => t.Progress);
+    }
+
+    // ── Scan plan tabs ────────────────────────────────────────────────────────
+
+    private void Tab_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ScanViewModel vm })
+        {
+            if (e.ClickCount == 2) { Rename(vm); return; }
+            _ws.Current = vm;
+            if (NavScan.IsChecked != true) NavScan.IsChecked = true;
+        }
+    }
+
+    private void AddTab_Click(object sender, MouseButtonEventArgs e) => _ws.AddTab();
+
+    private void CloseTab_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is FrameworkElement { DataContext: ScanViewModel vm }) Close(vm);
+    }
+
+    private void ClosePlan_Click(object sender, RoutedEventArgs e) => Close(_vm);
+    private void RenamePlan_Click(object sender, RoutedEventArgs e) => Rename(_vm);
+
+    private void Close(ScanViewModel vm)
+    {
+        if (vm.IsFirst) { _vm.Status = "The first scan plan stays open. Close the others, or rename this one."; return; }
+        if (vm.IsScanning) { _vm.Status = $"{vm.Name} is scanning. Stop it first, then close it."; return; }
+        if (vm.HasResults && MessageBox.Show(this, $"Close {vm.Name}? Its results will be cleared (save or export them first if you need them).",
+                App.AppName, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        _ws.CloseTab(vm);
+    }
+
+    private void Rename(ScanViewModel vm)
+    {
+        var name = InputDialog.Ask(this, "Rename scan plan", "Name for this scan plan:", vm.Name, "Rename");
+        if (name != null) vm.Name = name;
+    }
+
+    private void OpenBook_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ws.AnyScanning) { _vm.Status = "Stop the running scans, then open a Settings PlanBook."; return; }
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Open a Settings PlanBook", Filter = $"Settings PlanBook (*{SettingsPlanBook.Extension})|*{SettingsPlanBook.Extension}|All files|*.*",
+            InitialDirectory = System.IO.Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        if (_ws.Tabs.Any(t => t.HasResults) && MessageBox.Show(this, "Opening a Settings PlanBook replaces your settings and scan plans, and clears the plans' results. Device comments and history are kept. Continue?",
+                App.AppName, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        try
+        {
+            _ws.OpenBook(dlg.FileName);
+            Settings.LastFolder = System.IO.Path.GetDirectoryName(dlg.FileName) ?? "";
+            App.ApplyTheme(Settings.Theme);
+            CheckTheme();
+            DetailsMenu.IsChecked = Settings.ShowDetails;
+            foreach (var page in _pages.Values) { page.ApplyColumnVisibility(); page.ShowDetails(Settings.ShowDetails); }
+            _vm.Status = $"Opened the Settings PlanBook {System.IO.Path.GetFileName(dlg.FileName)}: {_ws.Tabs.Count} scan plan{(_ws.Tabs.Count == 1 ? "" : "s")}.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, $"Couldn't open that Settings PlanBook:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void SaveBook_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save the Settings PlanBook", Filter = $"Settings PlanBook (*{SettingsPlanBook.Extension})|*{SettingsPlanBook.Extension}",
+            FileName = SettingsPlanBook.DefaultFileName,
+            InitialDirectory = System.IO.Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            _ws.SaveBook(dlg.FileName);
+            Settings.LastFolder = System.IO.Path.GetDirectoryName(dlg.FileName) ?? "";
+            _vm.Status = $"Saved the Settings PlanBook ({_ws.Tabs.Count} scan plan{(_ws.Tabs.Count == 1 ? "" : "s")}) to {dlg.FileName}";
+        }
+        catch (Exception ex) { MessageBox.Show(this, $"Couldn't save:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void FlashTaskbar()
@@ -90,8 +217,8 @@ public partial class MainWindow : Window
         PageHost.Content = tag switch
         {
             "lookup" => _lookupPage ??= new LookupPage(this),
-            "tools" => (_toolsPage ??= new ToolsPage(_vm)).Refreshed(),
-            "settings" => (_settingsPage ??= new SettingsPage(_vm)).Refreshed(),
+            "tools" => (_toolsPage ??= new ToolsPage(_ws)).Refreshed(),
+            "settings" => (_settingsPage ??= new SettingsPage(_ws)).Refreshed(),
             _ => _scanPage,
         };
     }
@@ -113,9 +240,7 @@ public partial class MainWindow : Window
         using (var src = typeof(App).Assembly.GetManifestResourceStream("MultiNetScanner.demo-office.mnscan")!)
         using (var dst = System.IO.File.Create(path)) src.CopyTo(dst);
         ShowScanPage();
-        var keepTargets = _vm.Targets; // the demo's made-up networks shouldn't replace the user's list
-        _scanPage.OpenScan(path);
-        _vm.Targets = keepTargets;
+        _scanPage.OpenScan(path, restoreTargets: false); // the demo's made-up networks shouldn't replace the user's list
         _vm.Status = "Showing a made-up office network. Press Scan to scan your own networks again.";
     }
 
@@ -125,7 +250,7 @@ public partial class MainWindow : Window
     private void DetailsMenu_Click(object sender, RoutedEventArgs e)
     {
         Settings.ShowDetails = DetailsMenu.IsChecked;
-        _scanPage.ShowDetails(Settings.ShowDetails);
+        foreach (var page in _pages.Values) page.ShowDetails(Settings.ShowDetails);
     }
 
     private void Theme_Click(object sender, RoutedEventArgs e)
@@ -207,7 +332,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (_vm.IsScanning) _vm.Stop();
+        _ws.StopAll();
         Settings.Maximized = WindowState == WindowState.Maximized;
         if (WindowState == WindowState.Normal) { Settings.WindowWidth = Width; Settings.WindowHeight = Height; }
         Settings.Save();
