@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 
 namespace MultiNetScanner.Views;
 
@@ -150,29 +152,39 @@ public static class InfoDialog
 }
 
 /// <summary>
-/// Asks which columns go into an Excel, CSV or other column export. The usual columns start ticked and the rest
-/// unticked; the choice is remembered for next time.
+/// The column chooser, shown as a flyout beside the button that opened it. The usual columns start ticked and the
+/// rest unticked. One button, Confirm; clicking anywhere else also closes it. Either way the choice is kept for next
+/// time (as long as at least one column is ticked).
 /// </summary>
 public static class ColumnPicker
 {
-    public static List<string>? Ask(Window? owner, string verb, int deviceCount)
+    /// <summary>The columns exports use: the last choice, or the usual ones.</summary>
+    public static List<string> Current
+    {
+        get
+        {
+            var saved = Services.AppSettings.Current.ExportColumns?.Where(c => Exporter.ColumnNames.Contains(c)).ToList();
+            return saved is { Count: > 0 } ? saved : Exporter.DefaultColumns.ToList();
+        }
+    }
+
+    /// <summary>Opens the flyout. <paramref name="confirmed"/> runs only when Confirm is pressed.</summary>
+    public static Popup Show(UIElement anchor, int deviceCount, Action<List<string>>? confirmed = null, PlacementMode placement = PlacementMode.Bottom)
     {
         var settings = Services.AppSettings.Current;
-        var all = Exporter.ColumnNames;
         var defaults = new HashSet<string>(Exporter.DefaultColumns);
-        var chosen = new HashSet<string>(settings.ExportColumns is { Count: > 0 } saved ? saved : Exporter.DefaultColumns);
+        var chosen = new HashSet<string>(Current);
 
-        var w = DialogUi.MakeWindow(owner, $"{verb}: choose columns", 640);
-        var root = new StackPanel { Margin = new Thickness(24) };
-        root.Children.Add(DialogUi.Text($"Which columns should go in? {deviceCount} device{(deviceCount == 1 ? "" : "s")}.", 14, true));
-        var hint = DialogUi.Text("Ticked: included. Columns marked “usual” are the ones ticked by default. Your choice is remembered next time.", 12);
+        var root = new StackPanel { Width = 640 };
+        root.Children.Add(DialogUi.Text($"Columns for {deviceCount} device{(deviceCount == 1 ? "" : "s")}", 15, true));
+        var hint = DialogUi.Text("", 12);
         hint.Margin = new Thickness(0, 4, 0, 10);
         hint.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         root.Children.Add(hint);
 
         var boxes = new List<CheckBox>();
-        var grid = new UniformGrid3();
-        foreach (var name in all)
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+        foreach (var name in Exporter.ColumnNames)
         {
             var label = new TextBlock();
             label.Inlines.Add(new System.Windows.Documents.Run(name));
@@ -186,10 +198,15 @@ public static class ColumnPicker
             boxes.Add(cb);
             grid.Children.Add(cb);
         }
-        root.Children.Add(new ScrollViewer { Content = grid, MaxHeight = 500, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        root.Children.Add(new ScrollViewer { Content = grid, MaxHeight = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
 
-        var ok = DialogUi.Primary(verb);
-        void Count() { int n = boxes.Count(b => b.IsChecked == true); ok.IsEnabled = n > 0; ok.Content = $"{verb} ({n} column{(n == 1 ? "" : "s")})"; }
+        var confirm = DialogUi.Primary("Confirm", isDefault: false);
+        void Count()
+        {
+            int n = boxes.Count(b => b.IsChecked == true);
+            confirm.IsEnabled = n > 0;
+            hint.Text = n == 0 ? "Tick at least one column." : $"{n} column{(n == 1 ? "" : "s")} ticked. Columns marked “usual” are the ones ticked by default. Your choice is remembered.";
+        }
         foreach (var b in boxes) { b.Checked += (_, _) => Count(); b.Unchecked += (_, _) => Count(); }
         Button Set(string text, Func<string, bool> tick)
         {
@@ -198,31 +215,51 @@ public static class ColumnPicker
             b.Click += (_, _) => { foreach (var x in boxes) x.IsChecked = tick((string)x.Tag); };
             return b;
         }
-        var quick = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
-        quick.Children.Add(Set("Usual columns", defaults.Contains));
-        quick.Children.Add(Set("All", _ => true));
-        quick.Children.Add(Set("None", _ => false));
-        root.Children.Add(quick);
-
-        ok.Click += (_, _) => w.DialogResult = true;
-        root.Children.Add(DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)));
+        var bottom = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
+        DockPanel.SetDock(confirm, Dock.Right);
+        bottom.Children.Add(confirm);
+        foreach (var b in new[] { Set("Usual columns", defaults.Contains), Set("All", _ => true), Set("None", _ => false) }) bottom.Children.Add(b);
+        root.Children.Add(bottom);
         Count();
-        w.Content = root;
-        if (w.ShowDialog() != true) return null;
-        var picked = boxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag).ToList();
-        settings.ExportColumns = picked;
-        settings.Save();
-        return picked;
-    }
 
-    /// <summary>Lays the check boxes out three to a row.</summary>
-    private sealed class UniformGrid3 : System.Windows.Controls.Primitives.UniformGrid
-    {
-        public UniformGrid3() { Columns = 3; }
+        var card = new Border { Child = root, Padding = new Thickness(20), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(12),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.35 } };
+        card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        card.SetResourceReference(TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
+
+        var popup = new Popup
+        {
+            Child = card, PlacementTarget = anchor, Placement = placement, StaysOpen = false, AllowsTransparency = true,
+            PopupAnimation = PopupAnimation.Fade, Focusable = true,
+        };
+        bool done = false;
+        void Keep()
+        {
+            var picked = boxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag).ToList();
+            if (picked.Count == 0) return;
+            settings.ExportColumns = picked;
+            settings.Save();
+        }
+        confirm.Click += (_, _) =>
+        {
+            done = true;
+            Keep();
+            popup.IsOpen = false;
+            confirmed?.Invoke(Current);
+        };
+        popup.Closed += (_, _) => { if (!done) Keep(); };
+        card.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) { popup.IsOpen = false; e.Handled = true; } };
+        popup.Opened += (_, _) => boxes.FirstOrDefault()?.Focus();
+        popup.IsOpen = true;
+        return popup;
     }
 }
 
-/// <summary>Export's first question: which kind of file. Grouped, with a line on what each is good for.</summary>
+/// <summary>
+/// Export's question: which kinds of file. Pick as many as you like (click a choice to tick it, click again to
+/// untick it); Export Options opens the column chooser for the table formats.
+/// </summary>
 public static class ExportFormatDialog
 {
     private static readonly (string Group, (ExportFormat Format, string Name, string Hint)[] Items)[] Groups =
@@ -247,13 +284,26 @@ public static class ExportFormatDialog
         ]),
     ];
 
-    public static ExportFormat? Ask(Window? owner, int deviceCount)
+    /// <summary>The short name added to a file when two chosen formats share an extension.</summary>
+    public static string ShortName(ExportFormat f) => f switch
+    {
+        ExportFormat.Text => "details", ExportFormat.RawText => "raw", ExportFormat.IpList => "IP list", ExportFormat.IpPortList => "IP-port list",
+        _ => f.ToString(),
+    };
+
+    /// <summary>The ticked formats, in the order shown, or null when cancelled.</summary>
+    public static List<ExportFormat>? Ask(Window? owner, int deviceCount)
     {
         var settings = Services.AppSettings.Current;
-        var last = Enum.TryParse<ExportFormat>(settings.LastExportFormat, out var l) ? l : ExportFormat.Excel;
-        var w = DialogUi.MakeWindow(owner, "Export", 720);
+        var last = (settings.LastExportFormat ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => Enum.TryParse<ExportFormat>(x, out var f) ? f : (ExportFormat?)null).Where(f => f != null).Select(f => f!.Value).ToHashSet();
+        if (last.Count == 0) last.Add(ExportFormat.Excel);
+        var w = DialogUi.MakeWindow(owner, "Export", 740);
         var root = new StackPanel { Margin = new Thickness(24) };
         root.Children.Add(DialogUi.Text($"Export {deviceCount} device{(deviceCount == 1 ? "" : "s")} as…", 16, true));
+        var sub = DialogUi.Text("Pick one or more. Click a choice again to untick it.", 12);
+        sub.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        root.Children.Add(sub);
         var radios = new List<(RadioButton Radio, ExportFormat Format)>();
         var columns = new Grid { Margin = new Thickness(0, 6, 0, 0) };
         columns.ColumnDefinitions.Add(new ColumnDefinition());
@@ -262,6 +312,16 @@ public static class ExportFormatDialog
         var left = new StackPanel(); var right = new StackPanel();
         Grid.SetColumn(right, 2);
         columns.Children.Add(left); columns.Children.Add(right);
+        var ok = DialogUi.Primary("Continue");
+        var colsNote = DialogUi.Text("", 12);
+        colsNote.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        void Changed()
+        {
+            int n = radios.Count(x => x.Radio.IsChecked == true);
+            ok.IsEnabled = n > 0;
+            ok.Content = n > 1 ? $"Continue ({n} formats)" : "Continue";
+            colsNote.Text = $"{ColumnPicker.Current.Count} columns for Word, Excel, web page, CSV, TSV, XML and plain text.";
+        }
         foreach (var (group, items) in Groups)
         {
             var panel = group == "Data and other scanners" ? right : left;
@@ -271,24 +331,41 @@ public static class ExportFormatDialog
             panel.Children.Add(head);
             foreach (var (format, name, hint) in items)
             {
-                var r = new RadioButton { Content = name, GroupName = "format", IsChecked = format == last, Margin = new Thickness(0, 6, 0, 0), FontWeight = FontWeights.SemiBold };
+                // A bubble that toggles: each has its own group, and a click on a ticked one unticks it.
+                var r = new RadioButton { Content = name, GroupName = "format-" + format, IsChecked = last.Contains(format), Margin = new Thickness(0, 6, 0, 0), FontWeight = FontWeights.SemiBold };
+                r.PreviewMouseLeftButtonDown += (_, e) => { if (r.IsChecked == true) { r.IsChecked = false; e.Handled = true; Changed(); } };
+                r.PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Space && r.IsChecked == true) { r.IsChecked = false; e.Handled = true; Changed(); } };
+                r.Checked += (_, _) => Changed();
                 radios.Add((r, format));
                 panel.Children.Add(r);
                 var h = DialogUi.Text(hint, 12);
                 h.Margin = new Thickness(28, 0, 0, 0);
                 h.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+                // Clicking the line under a choice toggles it too.
+                h.MouseLeftButtonDown += (_, _) => { r.IsChecked = r.IsChecked != true; Changed(); };
                 panel.Children.Add(h);
             }
         }
         root.Children.Add(columns);
-        var ok = DialogUi.Primary("Continue");
+        var options = DialogUi.Primary("Export Options", isDefault: false);
+        options.ToolTip = "Choose the columns for Word, Excel, web page, CSV, TSV, XML and plain text";
+        options.Click += (_, _) => ColumnPicker.Show(options, deviceCount, _ => Changed(), PlacementMode.Top).Closed += (_, _) => Changed();
         ok.Click += (_, _) => w.DialogResult = true;
-        foreach (var (r, _) in radios) r.MouseDoubleClick += (_, _) => w.DialogResult = true;
-        root.Children.Add(DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)));
+        var bottom = new DockPanel { Margin = new Thickness(0, 20, 0, 0) };
+        var buttons = DialogUi.Buttons(options, ok, DialogUi.Secondary("Cancel", true));
+        buttons.Margin = new Thickness(0);
+        DockPanel.SetDock(buttons, Dock.Right);
+        bottom.Children.Add(buttons);
+        colsNote.VerticalAlignment = VerticalAlignment.Center;
+        colsNote.Margin = new Thickness(0, 0, 12, 0);
+        bottom.Children.Add(colsNote);
+        root.Children.Add(bottom);
+        Changed();
         w.Content = root;
         if (w.ShowDialog() != true) return null;
-        var picked = radios.First(x => x.Radio.IsChecked == true).Format;
-        settings.LastExportFormat = picked.ToString();
+        var picked = radios.Where(x => x.Radio.IsChecked == true).Select(x => x.Format).ToList();
+        if (picked.Count == 0) return null;
+        settings.LastExportFormat = string.Join(",", picked);
         settings.Save();
         return picked;
     }

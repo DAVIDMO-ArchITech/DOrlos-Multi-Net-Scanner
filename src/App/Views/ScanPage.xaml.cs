@@ -50,6 +50,12 @@ public partial class ScanPage : UserControl
         Splitter.Visibility = DetailsPane.Visibility;
         DetailsCol.MinWidth = open ? 280 : 0;
         DetailsCol.Width = open ? new GridLength(_detailsWidth) : new GridLength(0);
+        // Like the menu's arrow on the left, the arrow rides on the panel's inner edge: against the details
+        // panel while it's open (in a gutter beside the results), and at the page's edge while it's closed.
+        System.Windows.Controls.Grid.SetColumn(DetailsToggle, open ? 2 : 3);
+        DetailsToggle.HorizontalAlignment = open ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        DetailsToggle.Margin = open ? new Thickness(-DetailsToggle.Width, 0, 0, 0) : new Thickness(0, 0, -20, 0);
+        Grid.Margin = open ? new Thickness(0, 0, DetailsToggle.Width - Splitter.Width, 0) : new Thickness(0);
         // The arrow points the way the panel will move when clicked.
         DetailsToggleGlyph.Text = open ? "\uE76C" : "\uE76B";
         DetailsToggle.ToolTip = open ? "Hide the details (deselects the device)" : "Show the details of the selected device (or the first one)";
@@ -234,7 +240,7 @@ public partial class ScanPage : UserControl
     {
         var text = string.Join(Environment.NewLine, lines.Where(l => !string.IsNullOrEmpty(l)));
         if (text.Length == 0) return;
-        try { Clipboard.SetText(text); _vm.Status = "Copied."; } catch { }
+        _vm.Status = ClipboardText.Set(text) ? "Copied." : "Couldn't copy: another program is using the clipboard. Try again.";
     }
 
     private void Grid_DoubleClick(object sender, MouseButtonEventArgs e)
@@ -449,51 +455,88 @@ public partial class ScanPage : UserControl
         if (sets == null) return;
         if (sets.Sum(x => x.Rows.Count) == 0) { _vm.Status = "Nothing to export yet."; return; }
         var rows = sets.SelectMany(x => x.Rows).ToList();
-        // First the kind of file, then (for table formats) the columns, then where to save it.
-        if (ExportFormatDialog.Ask(Owner, rows.Count) is not { } fmt) return;
-        List<string>? columns = null;
-        if (Exporter.UsesColumns(fmt) && (columns = ColumnPicker.Ask(Owner, "Export", rows.Count)) == null) return;
-        var (_, fname, fext) = Exporter.Formats.First(f => f.Format == fmt);
-        var dlg = new SaveFileDialog
+        // Which kinds of file (one or more; Export Options sets the columns), then where to save.
+        if (ExportFormatDialog.Ask(Owner, rows.Count) is not { Count: > 0 } formats) return;
+        var columns = ColumnPicker.Current;
+        var folder = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string stem, dir;
+        if (formats.Count == 1)
         {
-            Title = separate ? $"Export {sets.Count} scan plans (one file each; the plan's name is added to this name)" : $"Export {rows.Count} device(s)",
-            FileName = $"Network scan {DateTime.Now:yyyy-MM-dd HHmm}",
-            Filter = $"{fname} (*.{fext})|*.{fext}", DefaultExt = fext,
-            InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-        };
-        if (dlg.ShowDialog(Owner) != true) return;
+            var (_, fname, fext) = Exporter.Formats.First(f => f.Format == formats[0]);
+            var dlg = new SaveFileDialog
+            {
+                Title = separate ? $"Export {sets.Count} scan plans (one file each; the plan's name is added to this name)" : $"Export {rows.Count} device(s)",
+                FileName = $"Network scan {DateTime.Now:yyyy-MM-dd HHmm}", Filter = $"{fname} (*.{fext})|*.{fext}", DefaultExt = fext, InitialDirectory = folder,
+            };
+            if (dlg.ShowDialog(Owner) != true) return;
+            dir = Path.GetDirectoryName(dlg.FileName) ?? "";
+            stem = Path.GetFileNameWithoutExtension(dlg.FileName);
+        }
+        else
+        {
+            var dlg = new SaveFileDialog
+            {
+                Title = $"Export as {formats.Count} kinds of file: pick a folder and a name (each kind adds its own extension)",
+                FileName = $"Network scan {DateTime.Now:yyyy-MM-dd HHmm}", Filter = "Every chosen kind of file|*.*", AddExtension = false,
+                OverwritePrompt = false, InitialDirectory = folder,
+            };
+            if (dlg.ShowDialog(Owner) != true) return;
+            dir = Path.GetDirectoryName(dlg.FileName) ?? "";
+            stem = Path.GetFileName(dlg.FileName);
+            // "Office.pdf" typed by habit: drop an extension that belongs to one of the chosen kinds.
+            var typed = Path.GetExtension(stem).TrimStart('.');
+            if (typed.Length > 0 && Exporter.Formats.Any(f => formats.Contains(f.Format) && f.Ext.Equals(typed, StringComparison.OrdinalIgnoreCase)))
+                stem = Path.GetFileNameWithoutExtension(stem);
+        }
+
+        // One file per kind (and per plan when exporting plans separately). Two kinds with one extension get a tag.
+        var jobs = new List<(string Path, ExportFormat Format, string Plan, List<HostResult> Rows)>();
+        foreach (var fmt in formats)
+        {
+            var ext = Exporter.Formats.First(f => f.Format == fmt).Ext;
+            bool shared = formats.Count(f => Exporter.Formats.First(x => x.Format == f).Ext == ext) > 1;
+            string tag = shared ? $" ({ExportFormatDialog.ShortName(fmt)})" : "";
+            if (!separate) jobs.Add((Path.Combine(dir, $"{stem}{tag}.{ext}"), fmt, sets[0].Name, rows));
+            else foreach (var (name, set) in sets) jobs.Add((Path.Combine(dir, $"{stem} - {SafeName(name)}{tag}.{ext}"), fmt, name, set));
+        }
+        if (formats.Count > 1 && jobs.Where(j => File.Exists(j.Path)).Select(j => Path.GetFileName(j.Path)).ToList() is { Count: > 0 } existing &&
+            MessageBox.Show(Owner, $"These files are already there and will be replaced:\n\n{string.Join("\n", existing.Take(12))}{(existing.Count > 12 ? $"\n…and {existing.Count - 12} more" : "")}\n\nReplace them?",
+                App.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
-            if (!separate)
-            {
-                Exporter.Export(dlg.FileName, rows, fmt, TitleFor(sets[0].Name, rows), columns);
-                _vm.Status = $"Exported {rows.Count} device(s) to {dlg.FileName}";
-                if (fmt is ExportFormat.Html or ExportFormat.Excel or ExportFormat.Pdf or ExportFormat.Word) OpenFile(dlg.FileName);
-            }
-            else
-            {
-                var dir = Path.GetDirectoryName(dlg.FileName) ?? "";
-                var stem = Path.GetFileNameWithoutExtension(dlg.FileName);
-                var ext = Path.GetExtension(dlg.FileName);
-                foreach (var (name, set) in sets)
-                    Exporter.Export(Path.Combine(dir, $"{stem} - {SafeName(name)}{ext}"), set, fmt, TitleFor(name, set), columns);
-                _vm.Status = $"Exported {sets.Count} scan plans ({rows.Count} devices) to {dir}, one file per plan.";
-            }
-            Settings.LastFolder = Path.GetDirectoryName(dlg.FileName) ?? "";
+            foreach (var j in jobs) Exporter.Export(j.Path, j.Rows, j.Format, TitleFor(j.Plan, j.Rows), columns);
+            Settings.LastFolder = dir;
+            var kinds = string.Join(", ", formats.Select(f => Exporter.Formats.First(x => x.Format == f).Ext.ToUpperInvariant()));
+            _vm.Status = jobs.Count == 1 ? $"Exported {rows.Count} device(s) to {jobs[0].Path}"
+                : $"Exported {rows.Count} device(s) as {kinds}{(separate ? $", one file per plan ({sets.Count} plans)" : "")} to {dir}";
+            if (jobs.Count == 1) { if (formats[0] is ExportFormat.Html or ExportFormat.Excel or ExportFormat.Pdf or ExportFormat.Word) OpenFile(jobs[0].Path); }
+            else ShowInFolder(jobs[0].Path);
         }
         catch (Exception ex) { MessageBox.Show(Owner, $"Couldn't export:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
-    private void OpenInExcel_Click(object sender, RoutedEventArgs e) => OpenInExcel();
+    private void ShowInFolder(string path)
+    {
+        try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\""); }
+        catch (Exception ex) { _vm.Status += $" (Couldn't open the folder: {ex.Message})"; }
+    }
 
-    /// <summary>Writes what's shown to a workbook in the temp folder and opens it, with no Save dialog.</summary>
-    public void OpenInExcel()
+    private void OpenInExcel_Click(object sender, RoutedEventArgs e) => OpenInExcel(sender as UIElement);
+
+    /// <summary>Asks for the columns (a flyout with one button, Confirm), then writes what's shown to a workbook in the
+    /// temp folder and opens it, with no Save dialog. Clicking away from the flyout keeps the columns and exports nothing.</summary>
+    public void OpenInExcel(UIElement? anchor = null)
     {
         var sets = ExportSets("Workbook Export", out _);
         if (sets == null) return;
         int count = sets.Sum(x => x.Rows.Count);
         if (count == 0) { _vm.Status = "Nothing to open yet."; return; }
-        if (ColumnPicker.Ask(Owner, "Workbook Export", count) is not { } columns) return;
+        anchor ??= WorkbookButton.IsVisible ? WorkbookButton : this;
+        ColumnPicker.Show(anchor, count, columns => WriteWorkbooks(sets, count, columns), anchor == this ? System.Windows.Controls.Primitives.PlacementMode.Center : System.Windows.Controls.Primitives.PlacementMode.Bottom);
+    }
+
+    private void WriteWorkbooks(List<(string Name, List<HostResult> Rows)> sets, int count, List<string> columns)
+    {
         try
         {
             var dir = Path.Combine(Path.GetTempPath(), "Multi-Net Scanner");

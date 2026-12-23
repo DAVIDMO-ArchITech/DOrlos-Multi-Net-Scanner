@@ -62,22 +62,50 @@ public static class Charts
     }
 
     /// <summary>Ranked horizontal bars, one hue, largest first, value at the end of each bar.</summary>
-    public static string Bars(IReadOnlyList<(string Label, int Value)> rows, int width = 250, int labelWidth = 110, string color = Blue)
+    public static string Bars(IReadOnlyList<(string Label, int Value)> rows, int width = 250, int labelWidth = 110, string color = Blue) =>
+        Bars(rows.Select(r => (r.Label, (double)r.Value)).ToList(), width, labelWidth, color, "");
+
+    /// <summary>Bars for any number (milliseconds, counts…): each bar's length is its share of the largest value.</summary>
+    public static string Bars(IReadOnlyList<(string Label, double Value)> rows, int width, int labelWidth, string color, string unit)
     {
         const int row = 18, bar = 10;
         int h = Math.Max(row, rows.Count * row) + 4;
-        double max = Math.Max(1, rows.Count == 0 ? 1 : rows.Max(r => r.Value));
-        double plot = width - labelWidth - 34;
+        double max = rows.Count == 0 ? 1 : Math.Max(rows.Max(r => r.Value), 1e-9);
+        bool whole = rows.All(r => Math.Abs(r.Value - Math.Round(r.Value)) < 1e-9);
+        double plot = width - labelWidth - (unit.Length > 0 ? 50 : 34);
         var sb = new StringBuilder($"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{h}' viewBox='0 0 {width} {h}'>");
         for (int i = 0; i < rows.Count; i++)
         {
             var (label, value) = rows[i];
             double y = i * row + 2, w = Math.Max(3, value / max * plot);
-            sb.Append($"<text x='{labelWidth - 6}' y='{F(y + bar)}' text-anchor='end' font-family='Segoe UI, Arial' font-size='9' fill='{Ink}'>{E(Trim(label, 24))}</text>");
+            string text = (whole ? value.ToString("N0", CultureInfo.InvariantCulture) : value.ToString(value < 10 ? "0.#" : "N0", CultureInfo.InvariantCulture)) + (unit.Length > 0 ? " " + unit : "");
+            sb.Append($"<text x='{labelWidth - 6}' y='{F(y + bar)}' text-anchor='end' font-family='Segoe UI, Arial' font-size='9' fill='{Ink}'>{E(Trim(label, Math.Max(12, (labelWidth - 8) / 5)))}</text>");
             // 4 px rounded data end, square at the baseline.
             sb.Append($"<path d='M{labelWidth},{F(y)} h{F(w - 4)} a4,4 0 0 1 4,4 v{bar - 8} a4,4 0 0 1 -4,4 h{F(-(w - 4))} Z' fill='{color}'/>");
-            sb.Append($"<text x='{F(labelWidth + w + 4)}' y='{F(y + bar)}' font-family='Segoe UI, Arial' font-size='9' fill='{Ink2}'>{value}</text>");
+            sb.Append($"<text x='{F(labelWidth + w + 4)}' y='{F(y + bar)}' font-family='Segoe UI, Arial' font-size='9' fill='{Ink2}'>{E(text)}</text>");
         }
+        return sb.Append("</svg>").ToString();
+    }
+
+    /// <summary>The size of every gauge: they are all the same for now, so a row of them lines up.</summary>
+    public const int GaugeWidth = 112, GaugeHeight = 74;
+
+    /// <summary>
+    /// A half-circle gauge: the arc fills to <paramref name="fraction"/> on a same-hue track, the value in the middle
+    /// and the label under it, so the reading never rests on the colour.
+    /// </summary>
+    public static string Gauge(double fraction, string value, string label, string color = Blue)
+    {
+        const int w = GaugeWidth, h = GaugeHeight;
+        double cx = w / 2.0, cy = 52, r = 40, stroke = 10;
+        fraction = Math.Clamp(double.IsFinite(fraction) ? fraction : 0, 0, 1);
+        string P(double f) => $"{F(cx - r * Math.Cos(f * Math.PI))},{F(cy - r * Math.Sin(f * Math.PI))}";
+        var sb = new StringBuilder($"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'>");
+        sb.Append($"<path d='M{P(0)} A{F(r)},{F(r)} 0 0 1 {P(1)}' fill='none' stroke='{Track}' stroke-width='{F(stroke)}' stroke-linecap='round'/>");
+        if (fraction > 0.005)
+            sb.Append($"<path d='M{P(0)} A{F(r)},{F(r)} 0 0 1 {P(fraction)}' fill='none' stroke='{color}' stroke-width='{F(stroke)}' stroke-linecap='round'/>");
+        sb.Append($"<text x='{F(cx)}' y='{F(cy - 2)}' text-anchor='middle' font-family='Segoe UI, Arial' font-size='15' font-weight='600' fill='{Ink}'>{E(value)}</text>");
+        sb.Append($"<text x='{F(cx)}' y='{F(h - 4)}' text-anchor='middle' font-family='Segoe UI, Arial' font-size='8.5' fill='{Ink2}'>{E(Trim(label, 22))}</text>");
         return sb.Append("</svg>").ToString();
     }
 

@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.0.0 (2026-12-23)
+
+The first full release: everything from the 1.8 and 1.9 builds, tested feature by feature (see the [Help and feature list](docs/HELP.md)).
+
+**Report Creator, redesigned**
+
+- New built-in **Standard report**, the default: a cover and three pages with pie charts, dials and bar graphs: headline numbers, what's on the network, how full each network is, services, checks answered, how well each device is known, makers, printer supply dials, things worth a look and a one-row-per-device table. Edit any part of it in the Report Creator; the longer **Full report** is still in the list. Upgrading moves you onto it once; your own designs stay in the list.
+- New **How this scan works** section and widget: the 23 ways devices are found and asked, the MAC database's unique address blocks and makers, device models from makers' MIB sets, port names, and what this scan got from them.
+- **Device list** switch in Report settings: off (keeps reports on big networks short), a short table, a card per device, or cards with evidence.
+- Table rows no longer split across two pages, and headings no longer sit alone at the bottom of a page.
+
+- The preview is the editor. Click anything on the page (the logo, product name, a heading, a chart) and a box shows what you picked. Its options appear at the top left: text, font, size, colour, bold and alignment. Double-click text, or press F2, to type into the page itself.
+- Widgets at the bottom left: drag one onto the page, or click to add it. Pie, bar graph, level bars, gauges, numbers, device table, heading, text, page break and more. Drop one beside a block and they share the row, as in website builders; drop it above or below and the text moves out of its way.
+- Bar graphs can show values every device has, such as **ping time**, **open ports** or **facts found**, drawn to scale with their unit. All gauges are the same size.
+- A more polished cover: your logo (the D.Orlo's logo by default, or none) and the product name big and bold. Both can be changed.
+- Undo and redo (Ctrl+Z, Ctrl+Y), duplicate (Ctrl+D), move (Alt+Up/Down), delete, zoom (Ctrl+wheel) and a Report settings panel for paper, accent colour, font and logo.
+- Charts no longer split across two pages.
+
+**Exports**
+
+- Export takes several kinds at once: click a kind to tick it, click again to untick. **Continue** shows how many you picked.
+- **Export Options** opens the column picker. It has one **Confirm** button; clicking away keeps your choice too.
+
+**Scan plan tabs**
+
+- The first tab is named after the adapter with your default route (Ethernet, Wi-Fi…), with an icon for wired, Wi-Fi or virtual.
+- **+** and **Scan → Add a scan plan** open the **Interface Selector**: a plain list of your adapters. Pick one and a new tab opens for it with no networks yet; add them yourself or with **My networks**.
+- Long adapter names show as **Interface Wired**, **Interface WiFi** or **Interface Virtual** (numbered when there's more than one). Hover a tab for the full name.
+
+**Other**
+
+- **Tools** is now **Network Tools**.
+- New [Help and feature list](docs/HELP.md): every feature, what it does, and whether it passed its last test.
+- Copy no longer fails silently when another program has the clipboard open: it retries, then says so in the status bar.
+
 ## 1.8.92 (2026-12-23)
 
 - The **New** filter is now **New Since Scan**, at the end of the filter buttons after All addresses.

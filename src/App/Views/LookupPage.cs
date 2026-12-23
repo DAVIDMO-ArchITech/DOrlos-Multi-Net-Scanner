@@ -47,7 +47,7 @@ public sealed class LookupPage : UserControl
         copy.Click += (_, _) =>
         {
             var rows = _grid.SelectedItems.OfType<Row>().Select(r => $"{r.Query}\t{r.Prefix}\t{r.Maker}\t{r.Country}\t{r.Type}");
-            try { Clipboard.SetText(string.Join(Environment.NewLine, rows)); } catch { }
+            MultiNetScanner.Services.ClipboardText.Set(string.Join(Environment.NewLine, rows));
         };
         _grid.ContextMenu = new ContextMenu { Items = { copy } };
 

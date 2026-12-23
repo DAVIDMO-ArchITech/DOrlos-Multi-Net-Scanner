@@ -1,5 +1,5 @@
 {
-  "App": "D.Orlo\u0027s Multi-Net Scanner",
+  "App": "D.Orlo's Multi-Net Scanner",
   "Version": 1,
   "Saved": "2026-12-01T09:30:00",
   "Targets": "10.20.0.0/24\n10.20.1.0/24",
@@ -46,9 +46,9 @@
       "Banners": {},
       "DeviceType": "Firewall",
       "DeviceTypeName": "Firewall",
-      "DeviceGlyph": "\uE83D",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CFortiGate\u201D (and it is the network\u0027s gateway)",
+      "DeviceReason": "web page title mentions “FortiGate” (and it is the network's gateway)",
       "OsGuess": "Network OS (TTL 255)",
       "IsGateway": true,
       "IsThisPc": false,
@@ -106,9 +106,9 @@
       },
       "DeviceType": "NetworkEquipment",
       "DeviceTypeName": "Network Equipment",
-      "DeviceGlyph": "\uE968",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "SNMP description mentions \u201CCisco IOS\u201D",
+      "DeviceReason": "SNMP description mentions “Cisco IOS”",
       "OsGuess": "Cisco IOS",
       "IsGateway": false,
       "IsThisPc": false,
@@ -158,15 +158,23 @@
       "Banners": {},
       "DeviceType": "NetworkEquipment",
       "DeviceTypeName": "Network Equipment",
-      "DeviceGlyph": "\uE968",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CUniFi Access\u201D",
+      "DeviceReason": "web page title mentions “UniFi Access”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.005",
       "ScanMs": 1800,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/1",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082886,
@@ -210,15 +218,23 @@
       "Banners": {},
       "DeviceType": "NetworkEquipment",
       "DeviceTypeName": "Network Equipment",
-      "DeviceGlyph": "\uE968",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CUniFi Access\u201D",
+      "DeviceReason": "web page title mentions “UniFi Access”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.006",
       "ScanMs": 900,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/2",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082890,
@@ -261,7 +277,7 @@
       "Banners": {},
       "DeviceType": "Server",
       "DeviceTypeName": "Server",
-      "DeviceGlyph": "\uE968",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
       "DeviceReason": "Domain controller ports (Kerberos/LDAP)",
       "OsGuess": "Windows",
@@ -270,7 +286,15 @@
       "ScannedAt": "2026-12-01T09:30:00.01",
       "ScanMs": 1500,
       "Comment": "Domain controller",
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/10",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082891,
@@ -314,15 +338,23 @@
       "Banners": {},
       "DeviceType": "ServerManagement",
       "DeviceTypeName": "Server Management (BMC)",
-      "DeviceGlyph": "\uE90F",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "DNS name mentions \u201Cidrac\u201D",
+      "DeviceReason": "DNS name mentions “idrac”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.011",
       "ScanMs": 1650,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/11",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082892,
@@ -364,7 +396,7 @@
       "Banners": {},
       "DeviceType": "VirtualMachine",
       "DeviceTypeName": "Virtual Machine",
-      "DeviceGlyph": "\uE7F4",
+      "DeviceGlyph": "",
       "DeviceConfidence": "Medium",
       "DeviceReason": "MAC maker: VMware, Inc.",
       "OsGuess": "Windows",
@@ -424,15 +456,23 @@
       "Banners": {},
       "DeviceType": "Nas",
       "DeviceTypeName": "NAS / Storage",
-      "DeviceGlyph": "\uEDA2",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CSynology\u201D",
+      "DeviceReason": "web page title mentions “Synology”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.015",
       "ScanMs": 1200,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/12",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082900,
@@ -485,15 +525,56 @@
       },
       "DeviceType": "Printer",
       "DeviceTypeName": "Printer / Scanner",
-      "DeviceGlyph": "\uE749",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "SNMP description mentions \u201CBrother\u201D",
+      "DeviceReason": "SNMP description mentions “Brother”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.02",
       "ScanMs": 900,
-      "IsNew": false
+      "IsNew": false,
+      "Printer": {
+        "Model": "Brother MFC-L8900CDW series",
+        "Serial": "E78000A0D123456",
+        "PageCount": 48213,
+        "Status": "Ready",
+        "Supplies": [
+          {
+            "Name": "Black Toner",
+            "Percent": 62,
+            "Note": null
+          },
+          {
+            "Name": "Cyan Toner",
+            "Percent": 41,
+            "Note": null
+          },
+          {
+            "Name": "Magenta Toner",
+            "Percent": 38,
+            "Note": null
+          },
+          {
+            "Name": "Yellow Toner",
+            "Percent": 12,
+            "Note": null
+          },
+          {
+            "Name": "Drum Unit",
+            "Percent": 77,
+            "Note": null
+          }
+        ]
+      },
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/20",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082901,
@@ -546,15 +627,36 @@
       },
       "DeviceType": "Printer",
       "DeviceTypeName": "Printer / Scanner",
-      "DeviceGlyph": "\uE749",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "SNMP description mentions \u201CJETDIRECT\u201D",
+      "DeviceReason": "SNMP description mentions “JETDIRECT”",
       "OsGuess": "Network OS (TTL 255)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.021",
       "ScanMs": 1050,
-      "IsNew": false
+      "IsNew": false,
+      "Printer": {
+        "Model": "HP LaserJet Pro M404dn",
+        "Serial": "PHB0000000",
+        "PageCount": 19870,
+        "Status": "Ready",
+        "Supplies": [
+          {
+            "Name": "Black Cartridge HP 58A",
+            "Percent": 8,
+            "Note": null
+          }
+        ]
+      },
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/21",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082910,
@@ -607,15 +709,23 @@
       },
       "DeviceType": "Ups",
       "DeviceTypeName": "UPS / Power",
-      "DeviceGlyph": "\uE83F",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "SNMP description mentions \u201CAPC\u201D",
+      "DeviceReason": "SNMP description mentions “APC”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.03",
       "ScanMs": 1350,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/30",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082911,
@@ -659,9 +769,9 @@
       "Banners": {},
       "DeviceType": "Hvac",
       "DeviceTypeName": "HVAC / Building Automation",
-      "DeviceGlyph": "\uE9CA",
+      "DeviceGlyph": "",
       "DeviceConfidence": "Medium",
-      "DeviceReason": "web page title mentions \u201CMetasys\u201D",
+      "DeviceReason": "web page title mentions “Metasys”",
       "OsGuess": "Windows",
       "IsGateway": false,
       "IsThisPc": false,
@@ -712,9 +822,9 @@
       "Banners": {},
       "DeviceType": "AccessControl",
       "DeviceTypeName": "Access Control / Card Reader",
-      "DeviceGlyph": "\uE8D7",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CHID\u201D",
+      "DeviceReason": "web page title mentions “HID”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
@@ -765,15 +875,23 @@
       "Banners": {},
       "DeviceType": "SecurityCamera",
       "DeviceTypeName": "Security Camera",
-      "DeviceGlyph": "\uE714",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CHikvision\u201D",
+      "DeviceReason": "web page title mentions “Hikvision”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.04",
       "ScanMs": 1800,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/40",
+        "Vlan": 40,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082921,
@@ -818,15 +936,23 @@
       "Banners": {},
       "DeviceType": "SecurityCamera",
       "DeviceTypeName": "Security Camera",
-      "DeviceGlyph": "\uE714",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CHikvision\u201D",
+      "DeviceReason": "web page title mentions “Hikvision”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.041",
       "ScanMs": 900,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/41",
+        "Vlan": 40,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082922,
@@ -871,15 +997,23 @@
       "Banners": {},
       "DeviceType": "SecurityCamera",
       "DeviceTypeName": "Security Camera",
-      "DeviceGlyph": "\uE714",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CHikvision\u201D",
+      "DeviceReason": "web page title mentions “Hikvision”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.042",
       "ScanMs": 1050,
-      "IsNew": true
+      "IsNew": true,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/42",
+        "Vlan": 40,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082925,
@@ -924,15 +1058,23 @@
       "Banners": {},
       "DeviceType": "Nvr",
       "DeviceTypeName": "NVR / DVR",
-      "DeviceGlyph": "\uE8B2",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CNetwork Video Recorder\u201D",
+      "DeviceReason": "web page title mentions “Network Video Recorder”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.045",
       "ScanMs": 1500,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/45",
+        "Vlan": 40,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082930,
@@ -977,15 +1119,23 @@
       "Banners": {},
       "DeviceType": "IpPhone",
       "DeviceTypeName": "IP Phone",
-      "DeviceGlyph": "\uE717",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "NetBIOS name \u201CSEP64167F2A0111\u201D (Cisco phone naming)",
+      "DeviceReason": "NetBIOS name “SEP64167F2A0111” (Cisco phone naming)",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.05",
       "ScanMs": 1200,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/5",
+        "Vlan": 20,
+        "DevicesOnPort": 2,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082931,
@@ -1030,15 +1180,23 @@
       "Banners": {},
       "DeviceType": "IpPhone",
       "DeviceTypeName": "IP Phone",
-      "DeviceGlyph": "\uE717",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "NetBIOS name \u201CSEP64167F2A0112\u201D (Cisco phone naming)",
+      "DeviceReason": "NetBIOS name “SEP64167F2A0112” (Cisco phone naming)",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.051",
       "ScanMs": 1350,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/6",
+        "Vlan": 20,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      }
     },
     {
       "IpValue": 169082932,
@@ -1082,9 +1240,9 @@
       "Banners": {},
       "DeviceType": "IpPhone",
       "DeviceTypeName": "IP Phone",
-      "DeviceGlyph": "\uE717",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CGrandstream\u201D",
+      "DeviceReason": "web page title mentions “Grandstream”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
@@ -1131,15 +1289,23 @@
       "Banners": {},
       "DeviceType": "PC",
       "DeviceTypeName": "PC / Laptop",
-      "DeviceGlyph": "\uE7F8",
+      "DeviceGlyph": "",
       "DeviceConfidence": "Medium",
-      "DeviceReason": "Windows remote desktop \u002B file sharing",
+      "DeviceReason": "Windows remote desktop + file sharing",
       "OsGuess": "Windows",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.06",
       "ScanMs": 1650,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/5",
+        "Vlan": 20,
+        "DevicesOnPort": 2,
+        "Neighbor": "reception phone (10.20.0.50)"
+      }
     },
     {
       "IpValue": 169082941,
@@ -1177,7 +1343,7 @@
       "Banners": {},
       "DeviceType": "PC",
       "DeviceTypeName": "PC / Laptop",
-      "DeviceGlyph": "\uE7F8",
+      "DeviceGlyph": "",
       "DeviceConfidence": "Low",
       "DeviceReason": "MAC maker: Micro-Star INTL CO., LTD.",
       "OsGuess": "Windows",
@@ -1225,15 +1391,24 @@
       "Banners": {},
       "DeviceType": "PC",
       "DeviceTypeName": "PC / Laptop",
-      "DeviceGlyph": "\uE7F8",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "Windows remote desktop \u002B file sharing",
+      "DeviceReason": "Windows remote desktop + file sharing",
       "OsGuess": "Windows",
       "IsGateway": false,
       "IsThisPc": false,
       "ScannedAt": "2026-12-01T09:30:00.062",
       "ScanMs": 900,
-      "IsNew": false
+      "IsNew": false,
+      "Location": {
+        "SwitchIp": 169082882,
+        "SwitchName": "core-sw1",
+        "Port": "Gi1/0/7",
+        "Vlan": 10,
+        "DevicesOnPort": 1,
+        "Neighbor": null
+      },
+      "IpConflict": "10.20.0.62 was claimed by two devices: C8:5A:CF:19:6B:02 and 02:4F:1A:7C:33:90. An address conflict (or a Wi-Fi extender answering for a device)."
     },
     {
       "IpValue": 169082944,
@@ -1272,7 +1447,7 @@
       "Banners": {},
       "DeviceType": "ThisComputer",
       "DeviceTypeName": "This PC",
-      "DeviceGlyph": "\uE977",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
       "DeviceReason": "This is the PC running the scan",
       "OsGuess": "Microsoft Windows 10.0.26100",
@@ -1320,11 +1495,11 @@
         }
       ],
       "Banners": {
-        "22": "SSH-2.0-OpenSSH_9.2p1 Debian-2\u002Bdeb12u3"
+        "22": "SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u3"
       },
       "DeviceType": "SingleBoardComputer",
       "DeviceTypeName": "Single-Board Computer",
-      "DeviceGlyph": "\uE950",
+      "DeviceGlyph": "",
       "DeviceConfidence": "Medium",
       "DeviceReason": "MAC maker: Raspberry Pi Foundation",
       "OsGuess": "Linux (Debian)",
@@ -1374,9 +1549,9 @@
       },
       "DeviceType": "TvMedia",
       "DeviceTypeName": "TV / Media Player",
-      "DeviceGlyph": "\uE7F4",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "UPnP model mentions \u201CRoku\u201D",
+      "DeviceReason": "UPnP model mentions “Roku”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
@@ -1423,9 +1598,9 @@
       },
       "DeviceType": "SmartSpeaker",
       "DeviceTypeName": "Smart Speaker",
-      "DeviceGlyph": "\uE7F5",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "UPnP model mentions \u201CSonos\u201D",
+      "DeviceReason": "UPnP model mentions “Sonos”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
@@ -1476,9 +1651,9 @@
       "Banners": {},
       "DeviceType": "PointOfSale",
       "DeviceTypeName": "Point of Sale",
-      "DeviceGlyph": "\uE8C7",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CVerifone\u201D",
+      "DeviceReason": "web page title mentions “Verifone”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
@@ -1514,9 +1689,9 @@
       "Banners": {},
       "DeviceType": "PhoneTablet",
       "DeviceTypeName": "Phone / Tablet",
-      "DeviceGlyph": "\uE8EA",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "DNS name mentions \u201CGalaxy\u201D",
+      "DeviceReason": "DNS name mentions “Galaxy”",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
       "IsGateway": false,
       "IsThisPc": false,
@@ -1554,7 +1729,7 @@
       "Banners": {},
       "DeviceType": "PhoneTablet",
       "DeviceTypeName": "Phone / Tablet",
-      "DeviceGlyph": "\uE8EA",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
       "DeviceReason": "iPhone/iPad sync port (62078)",
       "OsGuess": "iOS / iPadOS",
@@ -1604,9 +1779,9 @@
       "Banners": {},
       "DeviceType": "Firewall",
       "DeviceTypeName": "Firewall",
-      "DeviceGlyph": "\uE83D",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CFortiGate\u201D (and it is the network\u0027s gateway)",
+      "DeviceReason": "web page title mentions “FortiGate” (and it is the network's gateway)",
       "OsGuess": "Network OS (TTL 255)",
       "IsGateway": true,
       "IsThisPc": false,
@@ -1646,7 +1821,7 @@
       "Banners": {},
       "DeviceType": "SmartHome",
       "DeviceTypeName": "Smart Device / IoT",
-      "DeviceGlyph": "\uE80F",
+      "DeviceGlyph": "",
       "DeviceConfidence": "Medium",
       "DeviceReason": "Tuya smart-device port (6668)",
       "OsGuess": "Linux / Unix / embedded (TTL 64)",
@@ -1695,9 +1870,9 @@
       "Banners": {},
       "DeviceType": "SmartHome",
       "DeviceTypeName": "Smart Device / IoT",
-      "DeviceGlyph": "\uE80F",
+      "DeviceGlyph": "",
       "DeviceConfidence": "High",
-      "DeviceReason": "web page title mentions \u201CSensor\u201D",
+      "DeviceReason": "web page title mentions “Sensor”",
       "OsGuess": "Network OS (TTL 255)",
       "IsGateway": false,
       "IsThisPc": false,

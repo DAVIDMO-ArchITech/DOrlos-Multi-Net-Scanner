@@ -137,7 +137,33 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AddTab_Click(object sender, MouseButtonEventArgs e) => _ws.AddTab();
+    private void AddTab_Click(object sender, MouseButtonEventArgs e) => InterfaceSelector(sender as FrameworkElement ?? TabStrip);
+    private void AddPlan_Click(object sender, RoutedEventArgs e) => InterfaceSelector(TabStrip);
+
+    /// <summary>
+    /// The Interface Selector: a plain list of this PC's adapters with an icon for each kind. Picking one adds a tab for
+    /// it and closes the list; clicking away adds nothing.
+    /// </summary>
+    internal ContextMenu InterfaceSelector(FrameworkElement anchor)
+    {
+        var nets = LocalNetworks.Get();
+        var adapters = nets.GroupBy(n => n.AdapterName, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var a in adapters)
+        {
+            var icon = new TextBlock { Text = LocalNetworks.Glyph(LocalNetworks.Kind(a)), FontSize = 15 };
+            icon.SetResourceReference(StyleProperty, "Icon");
+            var detail = new TextBlock { Text = $"{a.AdapterName} · {IpUtil.ToText(a.Address)}/{a.Prefix}", FontSize = 11 };
+            detail.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            var header = new StackPanel { Children = { new TextBlock { Text = LocalNetworks.ShortName(a, adapters) }, detail } };
+            var item = new MenuItem { Header = header, Icon = icon, Tag = a.AdapterName, ToolTip = a.Description, Padding = new Thickness(8, 6, 8, 6) };
+            item.Click += (_, _) => { _ws.AddTab(a.AdapterName); if (NavScan.IsChecked != true) NavScan.IsChecked = true; };
+            menu.Items.Add(item);
+        }
+        if (adapters.Count == 0) menu.Items.Add(new MenuItem { Header = "No connected network adapters", IsEnabled = false });
+        menu.IsOpen = true;
+        return menu;
+    }
 
     private void CloseTab_Click(object sender, RoutedEventArgs e)
     {
