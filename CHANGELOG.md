@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.8.89 beta (2026-12-23)
 
-**Beta 2 fixes and changes**
+**Fixes and changes from testing**
 
 - Fixed: the Live / New / Open ports / Web pages / Shared folders / All addresses buttons showed an error.
 - The menu on the left slides away when a scan starts, so the results get the room. The arrow on its edge (or **View → Menu on the left**) brings it back.
