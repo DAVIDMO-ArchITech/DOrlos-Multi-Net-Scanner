@@ -33,7 +33,7 @@ public sealed class ToolsPage : UserControl
         _ws = ws;
         var col = Column(1200);
         col.HorizontalAlignment = HorizontalAlignment.Stretch;
-        col.Children.Add(Title("Tools"));
+        col.Children.Add(Title("Network Tools"));
         col.Children.Add(Subtitle("Find devices on this network, wake up a PC from anywhere on it, and keep track of every device that has ever joined it."));
         col.Children.Add(_discover.View);
         col.Children.Add(new NetworkInfoCard().View);

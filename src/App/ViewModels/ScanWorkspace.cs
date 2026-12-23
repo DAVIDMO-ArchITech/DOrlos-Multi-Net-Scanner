@@ -27,6 +27,12 @@ public sealed partial class ScanWorkspace : ObservableObject
         foreach (var p in Settings.Plans) Tabs.Add(new ScanViewModel(this, p, fillTargets: Tabs.Count == 0));
         _current = Tabs[0];
         _current.IsSelected = true;
+        // Old plans named "Scan plan N" by the app follow their adapter too; names the user typed stay.
+        foreach (var t in Tabs)
+        {
+            if (System.Text.RegularExpressions.Regex.IsMatch(t.Name, @"^(Scan plan \d+)?$")) t.Plan.AutoName = true;
+            if (t.Plan.AutoName) t.NameFromAdapter(Tabs.Where(x => x != t).Select(x => x.Name).ToList());
+        }
         Tabs.CollectionChanged += (_, _) => Renumber();
         Renumber();
     }
@@ -53,18 +59,25 @@ public sealed partial class ScanWorkspace : ObservableObject
         foreach (var t in Tabs) t.TabsChanged();
     }
 
-    /// <summary>Adds a tab with the first tab's networks, profile and options, and opens it.</summary>
-    [RelayCommand]
-    public void AddTab()
+    /// <summary>
+    /// Adds a tab for one adapter (picked in the Interface Selector), with the first tab's profile and options and no
+    /// networks yet: add them by hand or with My networks. Without an adapter it scans by route, like the first tab.
+    /// </summary>
+    public ScanViewModel AddTab(string adapter = "")
     {
         var plan = Tabs[0].Plan.Clone();
         plan.Id = Guid.NewGuid().ToString("N")[..8];
+        plan.Adapter = adapter;
+        plan.Targets = "";
+        plan.AutoName = adapter.Length > 0;
         int n = Tabs.Count + 1;
         while (Tabs.Any(t => t.Name.Equals($"Scan plan {n}", StringComparison.OrdinalIgnoreCase))) n++;
         plan.Name = $"Scan plan {n}";
         var tab = new ScanViewModel(this, plan, fillTargets: false);
+        tab.NameFromAdapter(Tabs.Select(t => t.Name).ToList());
         Tabs.Add(tab);
         Current = tab;
+        return tab;
     }
 
     /// <summary>Closes a tab (never the first one, and never while it's scanning).</summary>

@@ -15,6 +15,8 @@ public sealed class ScanPlan
     public ScanOptions Options { get; set; } = new();
     /// <summary>The Windows adapter name to scan from (e.g. "Ethernet 2"). Empty = automatic: Windows picks by route.</summary>
     public string Adapter { get; set; } = "";
+    /// <summary>The name follows the adapter (set by the app, not typed by the user).</summary>
+    public bool AutoName { get; set; }
     /// <summary>Whether the plan's card is open on the Scan page.</summary>
     public bool Expanded { get; set; } = true;
 

@@ -139,7 +139,7 @@
                 <Button Style="{StaticResource SubtleButton}" Click="Columns_Click" ToolTip="Choose columns">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE71D;"/>
                 </Button>
-                <Button Style="{StaticResource SubtleButton}" Click="OpenInExcel_Click" ToolTip="Pick the columns, then open what's shown in Excel as a formatted workbook (Ctrl+Shift+E)">
+                <Button x:Name="WorkbookButton" Style="{StaticResource SubtleButton}" Click="OpenInExcel_Click" ToolTip="Pick the columns, then open what's shown in Excel as a formatted workbook (Ctrl+Shift+E)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE9F9;" FontSize="13"/>
                         <TextBlock Text="Workbook Export" Margin="6,0,0,0"/>
@@ -334,7 +334,7 @@
                           Visibility="Collapsed" DragCompleted="Splitter_DragCompleted"/>
 
             <!-- Hides and shows the details panel; hiding it also deselects the device. -->
-            <Button x:Name="DetailsToggle" Grid.Column="3" Style="{StaticResource EdgeToggleRight}" VerticalAlignment="Center" Margin="0,0,-20,0"
+            <Button x:Name="DetailsToggle" Grid.Column="3" Style="{StaticResource EdgeToggleRight}" VerticalAlignment="Center" Margin="0,0,-20,0" Panel.ZIndex="5"
                     Click="DetailsToggle_Click" Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
                 <TextBlock x:Name="DetailsToggleGlyph" Style="{StaticResource Icon}" Text="&#xE76B;" FontSize="12" FontWeight="Bold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
             </Button>

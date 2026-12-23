@@ -66,7 +66,7 @@
                     <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE71A;"/></MenuItem.Icon>
                 </MenuItem>
                 <Separator/>
-                <MenuItem Header="_Add a scan plan" Command="{Binding AddTabCommand}">
+                <MenuItem Header="_Add a scan plan" Click="AddPlan_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="_Rename this scan plan…" Click="RenamePlan_Click"/>
@@ -141,7 +141,7 @@
                     <RadioButton x:Name="NavTools" Style="{StaticResource NavItem}" Tag="tools" Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" Margin="0,0,12,0"/>
-                            <TextBlock Text="Tools"/>
+                            <TextBlock Text="Network Tools"/>
                         </StackPanel>
                     </RadioButton>
                     <Border Height="1" Margin="18,10,18,10" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
@@ -189,8 +189,8 @@
                                                     ToolTip="Close this scan plan" Visibility="{Binding CanClose, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="9"/>
                                             </Button>
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource AccentBrush}"/>
+                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding AdapterGlyph}" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource AccentBrush}" ToolTip="{Binding AdapterTip}"/>
                                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170"/>
                                             <TextBlock VerticalAlignment="Center" Margin="6,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                        Visibility="{Binding AliveCount, Converter={StaticResource NonZeroToVis}}">
@@ -243,7 +243,7 @@
                     </ItemsControl>
                     <Border CornerRadius="8,8,0,0" BorderThickness="1,1,1,0" Margin="-14,7,0,0" Padding="24,4,14,3" Panel.ZIndex="0" Cursor="Hand"
                             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource SubtleFillColorTertiaryBrush}"
-                            MouseLeftButtonUp="AddTab_Click" ToolTip="Add a scan plan with the first plan's networks and settings">
+                            MouseLeftButtonUp="AddTab_Click" ToolTip="Add a scan plan for one network adapter">
                         <StackPanel Orientation="Horizontal" Opacity="0.85">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Add a scan plan" FontSize="12" VerticalAlignment="Center"/>

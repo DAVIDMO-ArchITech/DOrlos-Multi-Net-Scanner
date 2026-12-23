@@ -1,11 +1,15 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using Path = System.IO.Path;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using MultiNetScanner.Core;
@@ -14,26 +18,51 @@ using MultiNetScanner.Services;
 namespace MultiNetScanner.Views;
 
 /// <summary>
-/// The report designer: pick a design, change its title, logo and colour, put the pieces in order (drag or arrows),
-/// set what each chart shows, and see the PDF update beside it. Designs are saved with the settings.
-/// Changing a built-in design makes your own copy first, so the built-ins always stay as they are.
+/// Report Creator. The report itself is where you work: click anything on a page to select it (a box goes round it)
+/// and its settings show at the top left; double-click text to type over it in place; drag a widget from the bottom
+/// left onto a page to add it, or drag a piece already on the page to move it. Dropped beside a text or chart piece,
+/// a widget sits next to it and the text moves over to make room. Changes are saved as you go, with undo.
+/// The preview is the real PDF: each part carries an invisible tag while previewing, read back to know what sits where.
 /// </summary>
-public sealed class ReportDesigner : Window
+public sealed partial class ReportDesigner : Window
 {
+    private const uint RasterWidth = 900;
+    private const string MoveFormat = "mns-report-move", WidgetFormat = "mns-report-widget";
+
     private readonly IReadOnlyList<HostResult> _hosts;
     private readonly string _scanTitle;
     private readonly ReportDesigns _store = ReportDesigns.Current;
     private ReportDesign _design;
 
-    private readonly ComboBox _designs = new() { MinWidth = 220 };
-    private readonly StackPanel _settings = new();
-    private readonly ListBox _pieces = new() { MinHeight = 200, MaxHeight = 420, AllowDrop = true };
+    private readonly ComboBox _designs = new() { MinWidth = 230, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _props = new();
+    private readonly ScrollViewer _propsScroll;
     private readonly StackPanel _pages = new();
-    private readonly TextBlock _status = new() { Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
-    private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private readonly ScrollViewer _scroll;
+    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 16, 0) };
+    private readonly Button _undoButton, _redoButton;
+    private readonly ComboBox _zoom = new() { Width = 110, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Zoom (Ctrl+mouse wheel)" };
+    private static readonly (string Name, double Scale)[] Zooms = [("Fit width", 0), ("50%", 0.5), ("75%", 0.75), ("100%", 1), ("125%", 1.25), ("150%", 1.5), ("200%", 2)];
+    /// <summary>Page width on screen at 100%: a Letter page is 8.5 inches.</summary>
+    private const double ScreenPageWidth = 816;
+    private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(450) };
+
+    // Where everything landed in the last render.
+    private List<PdfLinks.Page> _pageSizes = [];
+    private List<PdfPart> _parts = [];
+    private readonly List<Canvas> _overlays = [];
+
+    private string? _selected, _hover;
+    private (DropPlan Plan, int Page)? _drop;
+    private int? _dragFrom;
+    private Point _dragStart;
+    private TextBox? _inline;
     private bool _loading;
     private int _renderId;
+
+    private readonly List<string> _undo = [], _redo = [];
+    private string? _snapKey;
+    private DateTime _snapAt;
 
     public static void Open(Window? owner, IReadOnlyList<HostResult> hosts, string scanTitle) =>
         new ReportDesigner(owner, hosts, scanTitle).ShowDialog();
@@ -44,58 +73,192 @@ public sealed class ReportDesigner : Window
         _design = _store.Active;
         Title = "Report Creator";
         Owner = owner;
-        Width = 1320; Height = 860; MinWidth = 1000; MinHeight = 600;
+        Width = 1420; Height = 920; MinWidth = 1080; MinHeight = 640;
         WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
         SetResourceReference(BackgroundProperty, "ApplicationBackgroundBrush");
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
         _debounce.Tick += (_, _) => { _debounce.Stop(); _ = RenderPreview(); };
 
-        var root = new Grid { Margin = new Thickness(20) };
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition());
 
-        // Left: the design, its settings, its pieces.
-        var left = new StackPanel { Margin = new Thickness(0, 0, 16, 0) };
-        left.Children.Add(PageKit.Label("Design"));
+        // ── Top bar: the design, undo/redo, report settings, Create PDF ──
+        var bar = new DockPanel { Margin = new Thickness(16, 12, 16, 10) };
+        var create = DialogUi.Primary("Create PDF…", isDefault: false);
+        create.Click += (_, _) => CreatePdf();
+        DockPanel.SetDock(create, Dock.Right);
+        bar.Children.Add(create);
+        foreach (var (name, _) in Zooms) _zoom.Items.Add(name);
+        _zoom.SelectedIndex = 3;
+        _zoom.SelectionChanged += (_, _) => ApplyZoom();
+        var zoomRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 0) };
+        zoomRow.Children.Add(IconButton("\uE71F", "Zoom out", _ => _zoom.SelectedIndex = Math.Max(1, _zoom.SelectedIndex - 1)));
+        zoomRow.Children.Add(_zoom);
+        zoomRow.Children.Add(IconButton("\uE8A3", "Zoom in", _ => _zoom.SelectedIndex = Math.Min(Zooms.Length - 1, Math.Max(1, _zoom.SelectedIndex + 1))));
+        DockPanel.SetDock(zoomRow, Dock.Right);
+        bar.Children.Add(zoomRow);
+        var leftBar = new StackPanel { Orientation = Orientation.Horizontal };
+        leftBar.Children.Add(new TextBlock { Text = "Design", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         _designs.SelectionChanged += (_, _) =>
         {
             if (_loading || _designs.SelectedItem is not ComboBoxItem { Tag: ReportDesign d }) return;
-            _design = d; _store.Selected = d.Name; _store.Save(); LoadDesign();
+            _design = d; _store.Selected = d.Name; _store.Save();
+            _undo.Clear(); _redo.Clear();
+            Select(null);
+            Queue(now: true);
         };
-        left.Children.Add(_designs);
-        left.Children.Add(Wrap(
-            Small("New", NewDesign), Small("Duplicate", () => Adopt(_design.Clone(), _design.Name + " copy")), Small("Rename", Rename),
-            Small("Delete", Delete), Small("Import…", Import), Small("Export…", ExportDesign)));
-        left.Children.Add(PageKit.Muted("PDF exports use the design picked here. Built-in designs stay as they are: changing one saves your own copy."));
-        left.Children.Add(Section("Pieces, top to bottom (drag to move)", _pieces));
-        left.Children.Add(Wrap(Small("↑", () => Move(-1)), Small("↓", () => Move(1)), Small("Add…", AddPiece), Small("Remove", RemovePiece)));
-        left.Children.Add(Section("Title, logo and colour", _settings));
-        var leftScroll = new ScrollViewer { Content = left, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        Grid.SetColumn(leftScroll, 0); root.Children.Add(leftScroll);
+        leftBar.Children.Add(_designs);
+        leftBar.Children.Add(IconButton("\uE712", "Design: new, duplicate, rename, delete, import, export", b => DesignMenu(b)));
+        leftBar.Children.Add(new Border { Width = 1, Margin = new Thickness(8, 6, 8, 6) }.Also(x => x.SetResourceReference(Border.BackgroundProperty, "DividerStrokeColorDefaultBrush")));
+        _undoButton = IconButton("\uE7A7", "Undo (Ctrl+Z)", _ => Undo());
+        _redoButton = IconButton("\uE7A6", "Redo (Ctrl+Y)", _ => Redo());
+        leftBar.Children.Add(_undoButton);
+        leftBar.Children.Add(_redoButton);
+        leftBar.Children.Add(IconButton("\uE713", "Report settings: paper, font, colour, cover page", _ => Select("page"), "Report settings"));
+        DockPanel.SetDock(leftBar, Dock.Left);
+        bar.Children.Add(leftBar);
+        _status.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        bar.Children.Add(_status);
+        root.Children.Add(bar);
 
-        // Middle: the selected piece.
-        var mid = new ScrollViewer { Content = Section("Selected piece", _props), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 16, 0) };
-        Grid.SetColumn(mid, 1); root.Children.Add(mid);
+        // ── Body: edit panel over widgets on the left, the report on the right ──
+        var body = new Grid { Margin = new Thickness(16, 0, 16, 16) };
+        Grid.SetRow(body, 1);
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(350) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        body.ColumnDefinitions.Add(new ColumnDefinition());
 
-        // Right: preview and Create PDF.
-        var right = new DockPanel();
-        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var create = DialogUi.Primary("Create PDF…", isDefault: false);
-        create.Click += (_, _) => CreatePdf();
-        DockPanel.SetDock(create, Dock.Right); top.Children.Add(create);
-        top.Children.Add(new TextBlock { Text = "Preview", FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        DockPanel.SetDock(top, Dock.Top); right.Children.Add(top);
-        DockPanel.SetDock(_status, Dock.Top); right.Children.Add(_status);
-        var previewBack = new Border { Background = new SolidColorBrush(Color.FromRgb(0x80, 0x80, 0x80)) { Opacity = 0.18 }, CornerRadius = new CornerRadius(6),
-            Child = new ScrollViewer { Content = _pages, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(16) } };
-        right.Children.Add(previewBack);
-        Grid.SetColumn(right, 2); root.Children.Add(right);
+        var left = new Grid();
+        left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.15, GridUnitType.Star), MinHeight = 160 });
+        left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
+        left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 160 });
+        _propsScroll = new ScrollViewer { Content = _props, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(16, 14, 16, 14) };
+        left.Children.Add(Panel(_propsScroll));
+        var splitter = new GridSplitter { Height = 12, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, ResizeDirection = GridResizeDirection.Rows, ToolTip = "Drag to resize" };
+        Grid.SetRow(splitter, 1);
+        left.Children.Add(splitter);
+        var palette = Panel(BuildPalette());
+        Grid.SetRow(palette, 2);
+        left.Children.Add(palette);
+        body.Children.Add(left);
+
+        _scroll = new ScrollViewer { Content = _pages, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(24, 20, 24, 8) };
+        _scroll.PreviewMouseWheel += (_, e) =>
+        {
+            if (Keyboard.Modifiers != ModifierKeys.Control) return;
+            int i = Math.Max(1, _zoom.SelectedIndex) + (e.Delta > 0 ? 1 : -1);
+            _zoom.SelectedIndex = Math.Clamp(i, 1, Zooms.Length - 1);
+            e.Handled = true;
+        };
+        var previewBack = new Border { CornerRadius = new CornerRadius(8), Child = _scroll, ClipToBounds = true };
+        previewBack.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+        previewBack.MouseLeftButtonDown += (_, e) => { if (e.OriginalSource == previewBack || e.OriginalSource == _scroll || e.OriginalSource == _pages) Select(null); };
+        Grid.SetColumn(previewBack, 2);
+        body.Children.Add(previewBack);
+        root.Children.Add(body);
         Content = root;
 
-        WirePieces();
+        PreviewKeyDown += OnKey;
         RefreshDesigns();
-        LoadDesign();
+        Select(null);
+        UpdateUndo();
+        Queue(now: true);
+    }
+
+    private static Border Panel(UIElement child)
+    {
+        var b = new Border { Child = child, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        b.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+        b.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        return b;
+    }
+
+    // ── Widgets ──────────────────────────────────────────────────────────────
+
+    private sealed record Widget(string Name, string Glyph, string Hint, Func<ReportBlock> Make);
+
+    private static readonly Widget[] Widgets =
+    [
+        new("Pie chart", "\uEB05", "Splits the devices into parts: kinds, makers, operating systems…",
+            () => ReportBlock.Chart_(DataSource.DeviceTypes, ChartKind.Donut, "What's on the network", half: false)),
+        new("Bar chart", "\uE9D2", "Bars sized by a number: how long each device took to answer, open ports, or counts per group.",
+            () => ReportBlock.Chart_(DataSource.PingTime, ChartKind.Bars, "Time each device took to answer", half: false)),
+        new("Gauges", "\uEC4A", "Half-circle dials, all one size: how full each network is, printer supplies…",
+            () => ReportBlock.Chart_(DataSource.SubnetUsage, ChartKind.Gauge, "How full each network is", half: false)),
+        new("Table", "\uE80A", "A small table of counts and shares.",
+            () => ReportBlock.Chart_(DataSource.Makers, ChartKind.Table, "Makers", half: false)),
+        new("Heading", "\uE8D2", "A section title, with optional text under it.", () => new ReportBlock { Kind = BlockKind.Heading, Title = "New section" }),
+        new("Text", "\uE8E4", "Your own words: a summary, notes, next steps.",
+            () => new ReportBlock { Kind = BlockKind.Text, Text = "Write anything here. Double-click this text on the page to type over it." }),
+        new("Headline numbers", "\uE8EF", "Five counts in a row: live devices, identified, exact models, new, worth a look.", () => new ReportBlock { Kind = BlockKind.Numbers }),
+        new("Address map", "\uF0E2", "Every address of each /24, showing which answered.", () => new ReportBlock { Kind = BlockKind.AddressMap, Title = "Address map" }),
+        new("Network map", "\uE968", "Routers, switches and the kinds of devices behind each.", () => new ReportBlock { Kind = BlockKind.Connections, Title = "How it's connected" }),
+        new("Worth a look", "\uE7BA", "Things the scan noticed on the way, such as Telnet left open.", () => new ReportBlock { Kind = BlockKind.WorthALook, Title = "Worth a look" }),
+        new("Device list", "\uE8FD", "Every device: a short table, or a card each with its details.", () => new ReportBlock { Kind = BlockKind.Devices, Title = "Device inventory" }),
+        new("About", "\uE946", "One paragraph on how the report was made.", () => new ReportBlock { Kind = BlockKind.About, Title = "About this report" }),
+        new("How it works", "\uE9F5", "The ways devices were asked and the size of the MAC, device and port databases behind the answers.", () => new ReportBlock { Kind = BlockKind.Engine, Title = "How this scan works" }),
+        new("Page break", "\uE7C3", "Starts a new page here.", () => new ReportBlock { Kind = BlockKind.PageBreak }),
+    ];
+
+    private UIElement BuildPalette()
+    {
+        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12) };
+        stack.Children.Add(new TextBlock { Text = "Widgets", FontSize = 15, FontWeight = FontWeights.SemiBold });
+        stack.Children.Add(PageKit.Muted("Drag one onto the report. Drop it beside a chart or text to sit next to it, or click it to add it after what's selected."));
+        var wrap = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        foreach (var w in Widgets) wrap.Children.Add(Tile(w));
+        stack.Children.Add(wrap);
+        return new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    private Border Tile(Widget w)
+    {
+        var glyph = new TextBlock { Text = w.Glyph, FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center };
+        glyph.SetResourceReference(StyleProperty, "Icon");
+        glyph.FontSize = 20;
+        glyph.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+        var label = new TextBlock { Text = w.Name, FontSize = 11.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        var tile = new Border
+        {
+            Width = 96, Height = 78, Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
+            Padding = new Thickness(4, 10, 4, 4), Cursor = Cursors.Hand, ToolTip = $"{w.Name}: {w.Hint}",
+            Child = new StackPanel { Children = { glyph, label } }, Tag = w,
+        };
+        tile.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+        tile.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        tile.MouseEnter += (_, _) => tile.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+        tile.MouseLeave += (_, _) => tile.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        Point start = default;
+        bool down = false;
+        tile.MouseLeftButtonDown += (_, e) => { start = e.GetPosition(tile); down = true; tile.CaptureMouse(); e.Handled = true; };
+        tile.MouseMove += (_, e) =>
+        {
+            if (!down || e.LeftButton != MouseButtonState.Pressed) return;
+            var d = e.GetPosition(tile) - start;
+            if (Math.Abs(d.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            down = false;
+            tile.ReleaseMouseCapture();
+            DragDrop.DoDragDrop(tile, new DataObject(WidgetFormat, w.Name), DragDropEffects.Copy);
+            ClearDrop();
+        };
+        tile.MouseLeftButtonUp += (_, _) =>
+        {
+            if (!down) return;
+            down = false;
+            tile.ReleaseMouseCapture();
+            AddWidget(w);
+        };
+        return tile;
+    }
+
+    /// <summary>A click on a widget: adds it after the selected piece (or at the end) and selects it.</summary>
+    private void AddWidget(Widget w)
+    {
+        int at = BlockIndex(_selected) is int i ? Math.Max(i, ScanReport.Partner(_design.Blocks, i)) + 1 : _design.Blocks.Count;
+        var block = w.Make();
+        Change(d => { d.Blocks.Insert(Math.Min(at, d.Blocks.Count), block); Tidy(d.Blocks); }, structural: true);
+        Select($"b{_design.Blocks.IndexOf(block)}", scrollTo: true);
     }
 
     // ── Designs ──────────────────────────────────────────────────────────────
@@ -113,11 +276,25 @@ public sealed class ReportDesigner : Window
         _loading = false;
     }
 
-    private void LoadDesign()
+    private void DesignMenu(Button anchor)
     {
-        BuildSettings();
-        RefreshPieces(0);
-        Queue();
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
+        void Item(string text, string glyph, Action act)
+        {
+            var icon = new TextBlock { Text = glyph };
+            icon.SetResourceReference(StyleProperty, "Icon");
+            var m = new MenuItem { Header = text, Icon = icon };
+            m.Click += (_, _) => act();
+            menu.Items.Add(m);
+        }
+        Item("New blank report", "\uE710", NewDesign);
+        Item("Duplicate this design", "\uE8C8", () => Adopt(_design.Clone(), _design.Name + " copy"));
+        Item("Rename…", "\uE8AC", Rename);
+        Item("Delete", "\uE74D", Delete);
+        menu.Items.Add(new Separator());
+        Item("Import a design (.mnreport)…", "\uE8E5", Import);
+        Item("Export this design…", "\uEDE1", ExportDesign);
+        menu.IsOpen = true;
     }
 
     /// <summary>Makes the design editable: a built-in one becomes your own copy first.</summary>
@@ -128,32 +305,73 @@ public sealed class ReportDesigner : Window
         copy.Name = _design.Name + " (my copy)";
         _design = _store.Add(copy);
         RefreshDesigns();
-        _status.Text = $"Saved as your own design, \"{_design.Name}\". The built-in one is unchanged.";
+        Say($"Saved as your own design, \"{_design.Name}\". The built-in one stays as it was.");
         return _design;
     }
 
-    private void Change(Action<ReportDesign> edit, bool refreshPieces = false)
+    /// <summary>
+    /// Every edit goes through here: snapshot for undo (typing in one field is one step), make the design editable,
+    /// edit, save, redraw.
+    /// </summary>
+    private void Change(Action<ReportDesign> edit, string? key = null, bool structural = false)
     {
         if (_loading) return;
+        var now = DateTime.UtcNow;
+        if (structural || key == null || key != _snapKey || now - _snapAt > TimeSpan.FromSeconds(2))
+        {
+            _undo.Add(_design.ToJson());
+            if (_undo.Count > 100) _undo.RemoveAt(0);
+        }
+        _snapKey = structural ? null : key;
+        _snapAt = now;
+        _redo.Clear();
         edit(Editable());
         _store.Save();
-        if (refreshPieces) RefreshPieces(_pieces.SelectedIndex, rebuildProps: false);
-        Queue();
+        UpdateUndo();
+        Queue(now: structural);
+    }
+
+    private void Undo() => Step(_undo, _redo, "Undone.");
+    private void Redo() => Step(_redo, _undo, "Redone.");
+
+    private void Step(List<string> from, List<string> to, string said)
+    {
+        if (from.Count == 0) return;
+        var target = ReportDesign.FromJson(from[^1]);
+        from.RemoveAt(from.Count - 1);
+        if (target == null) return;
+        to.Add(_design.ToJson());
+        Editable().CopyFrom(target);
+        _store.Save();
+        _snapKey = null;
+        UpdateUndo();
+        if (BlockIndex(_selected) is int i && i >= _design.Blocks.Count) _selected = null;
+        BuildProps();
+        Say(said);
+        Queue(now: true);
+    }
+
+    private void UpdateUndo()
+    {
+        _undoButton.IsEnabled = _undo.Count > 0;
+        _redoButton.IsEnabled = _redo.Count > 0;
     }
 
     private void Adopt(ReportDesign d, string name)
     {
         d.Name = name;
         _design = _store.Add(d);
+        _undo.Clear(); _redo.Clear(); UpdateUndo();
         RefreshDesigns();
-        LoadDesign();
+        Select(null);
+        Queue(now: true);
     }
 
     private void NewDesign()
     {
-        var d = ReportDesign.Summary().Clone();
-        d.Blocks.Insert(0, new ReportBlock { Kind = BlockKind.Heading, Title = "Our network" });
+        var d = new ReportDesign { Name = "My report", Blocks = [new ReportBlock { Kind = BlockKind.Heading, Title = "At a glance" }, new ReportBlock { Kind = BlockKind.Numbers }] };
         Adopt(d, "My report");
+        Say("A new report with a cover, a heading and the headline numbers. Drag widgets onto it.");
     }
 
     private void Rename()
@@ -168,14 +386,16 @@ public sealed class ReportDesigner : Window
 
     private void Delete()
     {
-        if (_design.BuiltIn) { _status.Text = "Built-in designs can't be deleted."; return; }
+        if (_design.BuiltIn) { Say("Built-in designs can't be deleted."); return; }
         if (MessageBox.Show(this, $"Delete the design \"{_design.Name}\"?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         _store.Mine.Remove(_design);
-        _design = ReportDesign.Full();
+        _design = ReportDesign.Standard();
         _store.Selected = _design.Name;
         _store.Save();
+        _undo.Clear(); _redo.Clear(); UpdateUndo();
         RefreshDesigns();
-        LoadDesign();
+        Select(null);
+        Queue(now: true);
     }
 
     private void Import()
@@ -185,64 +405,415 @@ public sealed class ReportDesigner : Window
         try
         {
             if (ReportDesign.FromJson(File.ReadAllText(pick.FileName)) is { } d) Adopt(d, d.Name);
-            else _status.Text = "That file isn't a report design.";
+            else Say("That file isn't a report design.");
         }
-        catch (IOException ex) { _status.Text = ex.Message; }
+        catch (IOException ex) { Say(ex.Message); }
     }
 
     private void ExportDesign()
     {
         var save = new SaveFileDialog { Filter = $"Report design (*.{ReportDesigns.Extension})|*.{ReportDesigns.Extension}", FileName = SafeName(_design.Name) };
         if (save.ShowDialog(this) != true) return;
-        var copy = _design.Clone();
-        File.WriteAllText(save.FileName, copy.ToJson());
-        _status.Text = $"Saved {Path.GetFileName(save.FileName)}. Import it on another PC to use the same design.";
+        File.WriteAllText(save.FileName, _design.Clone().ToJson());
+        Say($"Saved {Path.GetFileName(save.FileName)}. Import it on another PC to use the same design.");
     }
 
-    // ── Report settings ──────────────────────────────────────────────────────
+    // ── Selection and the edit panel ─────────────────────────────────────────
 
-    private void BuildSettings()
+    [GeneratedRegex(@"^b(\d+)(?:\.(\w+))?$")] private static partial Regex BlockId();
+
+    private static int? BlockIndex(string? id) => id != null && BlockId().Match(id) is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
+    private static string? SubPart(string? id) => id != null && BlockId().Match(id) is { Success: true } m && m.Groups[2].Success ? m.Groups[2].Value : null;
+
+    private ReportBlock? SelectedBlock => BlockIndex(_selected) is int i && i < _design.Blocks.Count ? _design.Blocks[i] : null;
+
+    private void Select(string? id, bool scrollTo = false)
+    {
+        EndInline(commit: true);
+        // The lead text of a built-in piece (address map, device list…) is fixed: select the piece instead.
+        if (BlockIndex(id) is int i && i < _design.Blocks.Count && SubPart(id) == "text" && _design.Blocks[i].Kind is not (BlockKind.Text or BlockKind.Heading)) id = $"b{i}";
+        _selected = id;
+        if (scrollTo) _pendingScroll = id;
+        BuildProps();
+        DrawOverlays();
+    }
+
+    private string? _pendingScroll;
+    /// <summary>How long the last preview took (for tests).</summary>
+    internal string Timing { get; private set; } = "";
+
+    private void BuildProps()
     {
         _loading = true;
-        _settings.Children.Clear();
-        var d = _design;
-        _settings.Children.Add(Field("Title (empty: the scan's name)", d.Title, v => Change(x => x.Title = v)));
-        _settings.Children.Add(Field("Subtitle", d.Subtitle, v => Change(x => x.Subtitle = v)));
-        _settings.Children.Add(Field("Company", d.Company, v => Change(x => x.Company = v)));
-        _settings.Children.Add(Field("Prepared by", d.PreparedBy, v => Change(x => x.PreparedBy = v)));
-
-        _settings.Children.Add(PageKit.Label("Logo"));
-        var logo = new Image { Height = 36, MaxWidth = 140, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 10, 0) };
-        if (d.Logo is { } bytes) logo.Source = Bitmap(bytes);
-        var logoRow = Wrap(Small(d.Logo == null ? "Choose…" : "Change…", ChooseLogo));
-        logoRow.Children.Insert(0, logo);
-        if (d.Logo != null) logoRow.Children.Add(Small("Remove", () => { Change(x => x.LogoBase64 = null); BuildSettings(); }));
-        _settings.Children.Add(logoRow);
-
-        _settings.Children.Add(PageKit.Label("Colour"));
-        var swatches = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-        foreach (var hex in Charts.Series.Take(7).Append("#3b3b3b"))
+        _props.Children.Clear();
+        try
         {
-            var color = (Color)ColorConverter.ConvertFromString(hex);
+            var d = _design;
+            switch (_selected)
+            {
+                case null:
+                    Header("\uE8B0", "Click anything in the report to edit it", "A box goes round what you picked and its settings show here. Double-click text on the page to type over it.");
+                    Add(PageKit.Muted("Add more with the widgets below: drag one onto the page, or click it."));
+                    Add(Small("Report settings", () => Select("page")).Also(b => b.Margin = new Thickness(0, 12, 0, 0)));
+                    DeviceListChoice();
+                    break;
+                case "page":
+                    Header("\uE713", "Report settings", "Paper, font and colour for the whole report.");
+                    ReportSettings();
+                    break;
+                case "cover":
+                    Header("\uE8A1", "Cover page", "The first page. Click its logo, name or text to change them.");
+                    Add(Check("Show a cover page", d.Cover, v => Change(x => x.Cover = v, structural: true)));
+                    Add(PageKit.Label("Colour"));
+                    Add(Swatches(d.Accent, v => Change(x => x.Accent = v, "accent"), includeUsual: false));
+                    break;
+                case "cover.logo":
+                    Header("\uEB9F", "Logo", "Shown on the cover and at the top of every page.");
+                    LogoEditor();
+                    break;
+                case "cover.brand":
+                    Header("\uE8D2", "Product name", "The big name under the logo.");
+                    Add(Field("Name (empty: leave it out)", d.Brand, v => Change(x => x.Brand = v, "brand"), focus: false));
+                    Add(Small("Use D.Orlo's Multi-Net Scanner", () => { Change(x => x.Brand = ReportDesign.DefaultBrand, structural: true); BuildProps(); }));
+                    break;
+                case "cover.title":
+                    Header("\uE8D2", "Report title", "Empty uses the scan's name.");
+                    Add(Field("Title", d.Title, v => Change(x => x.Title = v, "title"), placeholder: _scanTitle));
+                    break;
+                case "cover.subtitle":
+                    Header("\uE8D2", "Line above the title", "Shown in capitals.");
+                    Add(Field("Text", d.Subtitle, v => Change(x => x.Subtitle = v, "subtitle")));
+                    break;
+                case "cover.by":
+                case "header":
+                case "footer":
+                    Header("\uE77B", _selected == "cover.by" ? "Date, company and author" : "Page header and footer",
+                        "Shown on the cover and on every page. The date is the day the PDF is made.");
+                    Add(Field("Company", d.Company, v => Change(x => x.Company = v, "company")));
+                    Add(Field("Prepared by", d.PreparedBy, v => Change(x => x.PreparedBy = v, "by")));
+                    break;
+                case "cover.numbers":
+                    Header("\uE8EF", "Scan numbers", "Counted from the scan: devices found, identified, exact models, open ports and facts gathered.");
+                    break;
+                case "cover.text":
+                    Header("\uE8E4", "Cover text", "The paragraph on the cover. Empty leaves it out.");
+                    Add(Field("Text", d.CoverText, v => Change(x => x.CoverText = v, "covertext"), multiline: true));
+                    Add(Small("Put back the usual text", () => { Change(x => x.CoverText = ReportDesign.DefaultCoverText, structural: true); BuildProps(); }));
+                    break;
+                case "empty":
+                    Header("\uE710", "An empty report", "Drag a widget from below onto the page to start.");
+                    break;
+                default:
+                    if (SelectedBlock is { } b) BlockProps(b, BlockIndex(_selected)!.Value);
+                    else Header("\uE8B0", "Click anything in the report to edit it", "");
+                    break;
+            }
+        }
+        finally { _loading = false; }
+    }
+
+    private void Add(UIElement e) => _props.Children.Add(e);
+
+    private void Header(string glyph, string title, string hint)
+    {
+        var icon = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top };
+        icon.SetResourceReference(Border.BackgroundProperty, "BrandBrush");
+        var g = new TextBlock { Text = glyph, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        g.SetResourceReference(StyleProperty, "Icon");
+        g.Foreground = Brushes.White; g.FontSize = 16;
+        icon.Child = g;
+        var text = new StackPanel();
+        text.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        if (hint.Length > 0) text.Children.Add(PageKit.Muted(hint));
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+        DockPanel.SetDock(icon, Dock.Left);
+        row.Children.Add(icon);
+        row.Children.Add(text);
+        Add(row);
+    }
+
+    private static string Describe(BlockKind k) => k switch
+    {
+        BlockKind.Heading => "A section title, with optional text under it.",
+        BlockKind.Text => "Your own words: a summary, notes, next steps.",
+        BlockKind.Numbers => "Five counts from the scan: live devices, identified, exact models, new, worth a look.",
+        BlockKind.Chart => "A chart of one thing the scan found. Pick what it shows and how it's drawn.",
+        BlockKind.AddressMap => "Every address of each /24, showing which answered and what kind of device each is.",
+        BlockKind.Connections => "Routers, switches and the kinds of devices behind each.",
+        BlockKind.WorthALook => "Things the scan noticed on the way, such as Telnet left open. Not a security audit.",
+        BlockKind.Devices => "Every device: a short table, or a card each with its details.",
+        BlockKind.About => "One paragraph on how the report was made.",
+        BlockKind.Engine => "The ways devices were asked, and the size of the MAC, device and port databases behind the answers.",
+        BlockKind.PageBreak => "Starts a new page here.",
+        _ => "",
+    };
+
+    private string WidgetName(ReportBlock b) => b.Kind == BlockKind.Chart
+        ? b.Chart switch { ChartKind.Donut => "Pie chart", ChartKind.Bars => "Bar chart", ChartKind.Gauge => "Gauges", ChartKind.Table => "Table", _ => "Level bars" }
+        : b.Kind switch { BlockKind.Connections => "Network map", BlockKind.About => "About", _ => b.KindName };
+
+    private void BlockProps(ReportBlock b, int index)
+    {
+        Header(PieceGlyph(b.Kind, b.Chart), WidgetName(b), Describe(b.Kind));
+        void Edit(Action<ReportBlock> edit, string? key = null, bool structural = false) =>
+            Change(d => edit(d.Blocks[index]), key == null ? null : $"b{index}.{key}", structural);
+
+        // What the piece says.
+        if (b.Kind is not (BlockKind.PageBreak or BlockKind.Numbers))
+            Add(Field(b.Kind == BlockKind.Text ? "Title (optional)" : "Title", b.Title, v => Edit(x => x.Title = v, "title"),
+                focus: SubPart(_selected) == "title", placeholder: b.Kind == BlockKind.Chart ? Names.Source(b.Source) : ""));
+        if (b.Kind is BlockKind.Text or BlockKind.Heading)
+            Add(Field(b.Kind == BlockKind.Text ? "Text" : "Text under the heading (optional)", b.Text, v => Edit(x => x.Text = v, "text"),
+                multiline: true, focus: SubPart(_selected) == "text"));
+
+        // What a chart shows and how.
+        if (b.Kind == BlockKind.Chart)
+        {
+            Add(PageKit.Label("Shows"));
+            var shows = new ComboBox { Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Stretch };
+            foreach (var (group, items) in new (string, DataSource[])[]
+            {
+                ("Counts of devices", [DataSource.DeviceTypes, DataSource.Makers, DataSource.OperatingSystems, DataSource.Services, DataSource.FoundBy, DataSource.ChecksAnswered, DataSource.IdentificationDepth, DataSource.NewVsKnown, DataSource.Confidence]),
+                ("Levels", [DataSource.SubnetUsage, DataSource.PrinterSupplies]),
+                ("A number for each device", [DataSource.PingTime, DataSource.OpenPortsPerDevice, DataSource.FactsPerDevice]),
+            })
+            {
+                shows.Items.Add(new ComboBoxItem { Content = group.ToUpperInvariant(), IsEnabled = false, FontSize = 11, FontWeight = FontWeights.SemiBold });
+                foreach (var s in items)
+                {
+                    var item = new ComboBoxItem { Content = Names.Source(s), Tag = s, Padding = new Thickness(18, 4, 8, 4) };
+                    shows.Items.Add(item);
+                    if (s == b.Source) shows.SelectedItem = item;
+                }
+            }
+            shows.SelectionChanged += (_, _) =>
+            {
+                if (shows.SelectedItem is not ComboBoxItem { Tag: DataSource s }) return;
+                Edit(x =>
+                {
+                    // A title still naming the old source follows the new one.
+                    if (x.Title.Length == 0 || x.Title == Names.Source(x.Source)) x.Title = Names.Source(s);
+                    x.Source = s;
+                }, structural: true);
+                BuildProps();
+            };
+            Add(shows);
+            Add(PageKit.Label("Drawn as"));
+            var kinds = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            foreach (var k in new[] { ChartKind.Donut, ChartKind.Bars, ChartKind.Gauge, ChartKind.Meters, ChartKind.Table })
+            {
+                var t = new ToggleButton { IsChecked = b.Chart == k, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(8, 6, 8, 6), ToolTip = Names.Chart(k), Width = 58 };
+                var g = new TextBlock { Text = PieceGlyph(BlockKind.Chart, k), HorizontalAlignment = HorizontalAlignment.Center };
+                g.SetResourceReference(StyleProperty, "Icon");
+                t.Content = new StackPanel { Children = { g, new TextBlock { Text = k switch { ChartKind.Donut => "Pie", ChartKind.Meters => "Levels", _ => Names.Chart(k) }, FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) } } };
+                t.Click += (_, _) => { Edit(x => x.Chart = k, structural: true); BuildProps(); };
+                kinds.Children.Add(t);
+            }
+            Add(kinds);
+            Add(PageKit.Muted(b.Source is DataSource.PingTime or DataSource.OpenPortsPerDevice or DataSource.FactsPerDevice
+                ? "One bar per device, each as long as its share of the largest value."
+                : b.Chart == ChartKind.Gauge ? "Every gauge is the same size; they wrap onto more rows as needed."
+                : "Pies suit a few parts; bars and tables suit long lists; gauges and level bars suit levels."));
+            Add(PageKit.Label("How many to show").Also(l => l.Margin = new Thickness(0, 10, 0, 4)));
+            Add(Combo(new[] { 5, 8, 10, 15, 20, 30 }, b.Top, n => n.ToString(), v => Edit(x => x.Top = v, structural: true)));
+        }
+
+        // How the text looks.
+        if (b.Kind is BlockKind.Text or BlockKind.Heading or BlockKind.Chart)
+        {
+            Add(Section(b.Kind == BlockKind.Chart ? "Title style" : "Text style"));
+            TextStyle(b, Edit);
+        }
+
+        // Width: side by side or a row of its own.
+        if (ScanReport.Halfable(b))
+        {
+            Add(Section("Width"));
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            bool paired = ScanReport.Partner(_design.Blocks, index) >= 0;
+            var full = new ToggleButton { Content = "Full width", IsChecked = !paired, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0) };
+            var half = new ToggleButton { Content = "Half, beside the next one", IsChecked = paired, Padding = new Thickness(12, 5, 12, 5) };
+            full.Click += (_, _) =>
+            {
+                Edit(x => x.Half = false, structural: true);
+                if (ScanReport.Partner(_design.Blocks, index) is var p && p >= 0) _design.Blocks[p].Half = false;
+                Tidy(_design.Blocks); _store.Save(); BuildProps();
+            };
+            half.Click += (_, _) =>
+            {
+                Change(d =>
+                {
+                    d.Blocks[index].Half = true;
+                    if (index + 1 < d.Blocks.Count && ScanReport.Halfable(d.Blocks[index + 1])) d.Blocks[index + 1].Half = true;
+                    Tidy(d.Blocks);
+                }, structural: true);
+                if (!_design.Blocks[index].Half) Say("The next piece can't sit beside this one (only charts, headings and text can). Drag a chart or text next to it instead.");
+                BuildProps();
+            };
+            row.Children.Add(full); row.Children.Add(half);
+            Add(row);
+            Add(PageKit.Muted("Or drag it by the edge of another chart or text on the page to sit beside it.").Also(m => m.Margin = new Thickness(0, 6, 0, 0)));
+        }
+
+        if (b.Kind == BlockKind.Devices)
+        {
+            Add(Check("Short table, one row per device", b.Compact, v => { Edit(x => x.Compact = v, structural: true); BuildProps(); }));
+            if (!b.Compact)
+                Add(Check("Show why each device is what we think (evidence)", b.Evidence, v => Edit(x => x.Evidence = v, structural: true)));
+        }
+
+        // Move, copy, remove.
+        Add(Section("Arrange"));
+        var actions = new WrapPanel();
+        actions.Children.Add(Small("\u2191 Up", () => MoveSelected(-1)).Also(x => x.ToolTip = "Move up (Alt+Up)"));
+        actions.Children.Add(Small("\u2193 Down", () => MoveSelected(1)).Also(x => x.ToolTip = "Move down (Alt+Down)"));
+        actions.Children.Add(Small("Duplicate", DuplicateSelected).Also(x => x.ToolTip = "Ctrl+D"));
+        actions.Children.Add(Small("Remove", RemoveSelected).Also(x => x.ToolTip = "Delete"));
+        Add(actions);
+    }
+
+    private void TextStyle(ReportBlock b, Action<Action<ReportBlock>, string?, bool> edit)
+    {
+        var d = _design;
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+        var font = new ComboBox();
+        foreach (var f in ReportDesign.Fonts)
+        {
+            var item = new ComboBoxItem { Content = f, Tag = f, FontFamily = new FontFamily(f) };
+            font.Items.Add(item);
+            if (f == d.Font) font.SelectedItem = item;
+        }
+        font.ToolTip = "Font for the whole report";
+        font.SelectionChanged += (_, _) => { if (font.SelectedItem is ComboBoxItem { Tag: string f }) Change(x => x.Font = f, structural: true); };
+        var size = new ComboBox { ToolTip = "Size in points" };
+        foreach (var s in new double[] { 0, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32 })
+        {
+            var item = new ComboBoxItem { Content = s == 0 ? "Usual" : $"{s:0} pt", Tag = s };
+            size.Items.Add(item);
+            if (Math.Abs(s - b.Size) < 0.01) size.SelectedItem = item;
+        }
+        size.SelectionChanged += (_, _) => { if (size.SelectedItem is ComboBoxItem { Tag: double s }) edit(x => x.Size = s, null, true); };
+        Grid.SetColumn(size, 2);
+        grid.Children.Add(font); grid.Children.Add(size);
+        Add(PageKit.Label("Font (whole report) and size"));
+        Add(grid);
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var bold = new ToggleButton { Content = new TextBlock { Text = "B", FontWeight = FontWeights.Bold }, IsChecked = b.Bold, Width = 36, ToolTip = "Bold", Margin = new Thickness(0, 0, 10, 0) };
+        bold.Click += (_, _) => edit(x => x.Bold = bold.IsChecked == true, null, true);
+        row.Children.Add(bold);
+        foreach (var (align, glyph, tip) in new[] { (TextAlign.Left, "\uE8E4", "Left"), (TextAlign.Center, "\uE8E3", "Centre"), (TextAlign.Right, "\uE8E2", "Right") })
+        {
+            var g = new TextBlock { Text = glyph };
+            g.SetResourceReference(StyleProperty, "Icon");
+            var t = new ToggleButton { Content = g, IsChecked = b.Align == align, Width = 36, ToolTip = tip, Margin = new Thickness(0, 0, 4, 0) };
+            t.Click += (_, _) => { edit(x => x.Align = align, null, true); BuildProps(); };
+            row.Children.Add(t);
+        }
+        Add(row);
+        Add(PageKit.Label("Colour"));
+        Add(Swatches(b.Color, v => edit(x => x.Color = v, null, true), includeUsual: true));
+    }
+
+    private WrapPanel Swatches(string current, Action<string> picked, bool includeUsual)
+    {
+        var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var colours = (includeUsual ? new[] { "" } : []).Concat(Charts.Series.Take(7)).Concat(["#191919", "#666666", "#3b3b3b"]).Distinct();
+        foreach (var hex in colours)
+        {
+            bool on = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase);
             var b = new Button
             {
-                Width = 28, Height = 28, Margin = new Thickness(0, 0, 6, 6), Background = new SolidColorBrush(color), ToolTip = hex,
-                BorderThickness = new Thickness(string.Equals(hex, d.Accent, StringComparison.OrdinalIgnoreCase) ? 3 : 0),
+                Width = 28, Height = 28, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(0), ToolTip = hex.Length == 0 ? "Usual colour" : hex,
+                BorderThickness = new Thickness(on ? 3 : 1),
+                Background = hex.Length == 0 ? Brushes.Transparent : new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
             };
-            b.SetResourceReference(BorderBrushProperty, "TextFillColorPrimaryBrush");
-            b.Click += (_, _) => { Change(x => x.Accent = hex); BuildSettings(); };
-            swatches.Children.Add(b);
+            if (hex.Length == 0) b.Content = new TextBlock { Text = "A", FontWeight = FontWeights.SemiBold };
+            b.SetResourceReference(BorderBrushProperty, on ? "TextFillColorPrimaryBrush" : "ControlStrokeColorDefaultBrush");
+            b.Click += (_, _) => { picked(hex); BuildProps(); };
+            wrap.Children.Add(b);
         }
-        _settings.Children.Add(swatches);
+        return wrap;
+    }
 
-        var paper = new ComboBox { Width = 140, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8) };
+    private void ReportSettings()
+    {
+        var d = _design;
+        Add(PageKit.Label("Paper"));
+        var paper = new ComboBox { Width = 160, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10) };
         paper.Items.Add("Letter"); paper.Items.Add("A4");
         paper.SelectedIndex = d.A4 ? 1 : 0;
-        paper.SelectionChanged += (_, _) => Change(x => x.A4 = paper.SelectedIndex == 1);
-        _settings.Children.Add(PageKit.Label("Paper"));
-        _settings.Children.Add(paper);
-        _settings.Children.Add(Check("Cover page", d.Cover, v => Change(x => x.Cover = v)));
-        _loading = false;
+        paper.SelectionChanged += (_, _) => Change(x => x.A4 = paper.SelectedIndex == 1, structural: true);
+        Add(paper);
+        Add(PageKit.Label("Font"));
+        var font = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10) };
+        foreach (var f in ReportDesign.Fonts)
+        {
+            var item = new ComboBoxItem { Content = f, Tag = f, FontFamily = new FontFamily(f) };
+            font.Items.Add(item);
+            if (f == d.Font) font.SelectedItem = item;
+        }
+        font.SelectionChanged += (_, _) => { if (font.SelectedItem is ComboBoxItem { Tag: string f }) Change(x => x.Font = f, structural: true); };
+        Add(font);
+        Add(PageKit.Label("Colour (headings, cover stripe)"));
+        Add(Swatches(d.Accent, v => Change(x => x.Accent = v, structural: true), includeUsual: false));
+        Add(Check("Cover page", d.Cover, v => Change(x => x.Cover = v, structural: true)));
+        DeviceListChoice();
+        Add(Section("Logo"));
+        LogoEditor();
+        Add(Section("Header and footer"));
+        Add(Field("Company", d.Company, v => Change(x => x.Company = v, "company")));
+        Add(Field("Prepared by", d.PreparedBy, v => Change(x => x.PreparedBy = v, "by")));
+    }
+
+    /// <summary>The list of every device: off (keeps a report on a big network short), a short table, or a card each.</summary>
+    private void DeviceListChoice()
+    {
+        Add(Section("Device list"));
+        var list = _design.Blocks.FirstOrDefault(x => x.Kind == BlockKind.Devices);
+        var pick = new ComboBox { Width = 240, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4), ToolTip = "The list of every device near the end of the report" };
+        foreach (var s in DeviceListChoices) pick.Items.Add(s);
+        pick.SelectedIndex = list == null ? 0 : list.Compact ? 1 : list.Evidence ? 3 : 2;
+        pick.SelectionChanged += (_, _) =>
+        {
+            int i = pick.SelectedIndex;
+            Change(x => SetDeviceList(x, i), structural: true);
+            Select(null);
+        };
+        Add(pick);
+        Add(PageKit.Muted("Off keeps a report on a big network short; the short table is one line per device."));
+    }
+
+    internal static readonly string[] DeviceListChoices = ["Off", "Short table, one row each", "A card per device", "A card per device, with evidence"];
+
+    /// <summary>0 off, 1 short table, 2 cards, 3 cards with evidence. Turning it on again adds it at the end.</summary>
+    internal static void SetDeviceList(ReportDesign d, int choice)
+    {
+        if (choice <= 0) { d.Blocks.RemoveAll(x => x.Kind == BlockKind.Devices); return; }
+        if (!d.Blocks.Any(x => x.Kind == BlockKind.Devices))
+        {
+            int at = d.Blocks.FindIndex(x => x.Kind == BlockKind.About);
+            d.Blocks.Insert(at >= 0 ? at : d.Blocks.Count, new ReportBlock { Kind = BlockKind.Devices, Title = "Devices" });
+        }
+        foreach (var b in d.Blocks.Where(x => x.Kind == BlockKind.Devices)) { b.Compact = choice == 1; b.Evidence = choice == 3; }
+    }
+
+    private void LogoEditor()
+    {
+        var d = _design;
+        var shown = d.ShownLogo;
+        var pic = new Image { Height = 64, MaxWidth = 180, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10) };
+        if (shown != null) pic.Source = Bitmap(shown);
+        Add(shown != null ? pic : PageKit.Muted("No logo."));
+        Add(PageKit.Muted(d.NoLogo ? "The report has no logo." : d.Logo != null ? "Your own picture." : "D.Orlo's logo (pick your own to replace it)."));
+        var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        row.Children.Add(Small("Choose a picture…", ChooseLogo));
+        if (d.Logo != null || d.NoLogo) row.Children.Add(Small("Use D.Orlo's logo", () => { Change(x => { x.LogoBase64 = null; x.NoLogo = false; }, structural: true); BuildProps(); }));
+        if (!d.NoLogo) row.Children.Add(Small("No logo", () => { Change(x => x.NoLogo = true, structural: true); Select(_selected == "cover.logo" ? "cover" : _selected); }));
+        Add(row);
     }
 
     private void ChooseLogo()
@@ -250,180 +821,520 @@ public sealed class ReportDesigner : Window
         var pick = new OpenFileDialog { Filter = "Pictures (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg" };
         if (pick.ShowDialog(this) != true) return;
         var info = new FileInfo(pick.FileName);
-        if (info.Length > 1024 * 1024) { _status.Text = "That picture is over 1 MB. Pick a smaller one (a logo of a few hundred pixels is plenty)."; return; }
+        if (info.Length > 1024 * 1024) { Say("That picture is over 1 MB. Pick a smaller one (a logo of a few hundred pixels is plenty)."); return; }
         var bytes = File.ReadAllBytes(pick.FileName);
-        if (Bitmap(bytes) == null) { _status.Text = "That file isn't a picture the report can use."; return; }
-        Change(x => x.LogoBase64 = Convert.ToBase64String(bytes));
-        BuildSettings();
+        if (Bitmap(bytes) == null) { Say("That file isn't a picture the report can use."); return; }
+        Change(x => { x.LogoBase64 = Convert.ToBase64String(bytes); x.NoLogo = false; }, structural: true);
+        BuildProps();
     }
 
-    // ── Pieces ───────────────────────────────────────────────────────────────
+    // ── Arranging ────────────────────────────────────────────────────────────
 
-    private void RefreshPieces(int select, bool rebuildProps = true)
+    private void MoveSelected(int by)
     {
-        _loading = true;
-        _pieces.Items.Clear();
-        foreach (var b in _design.Blocks)
+        if (BlockIndex(_selected) is not int i) return;
+        int j = i + by;
+        if (j < 0 || j >= _design.Blocks.Count) return;
+        Change(d => { var b = d.Blocks[i]; d.Blocks.RemoveAt(i); d.Blocks.Insert(j, b); Tidy(d.Blocks); }, structural: true);
+        Select($"b{j}", scrollTo: true);
+    }
+
+    private void DuplicateSelected()
+    {
+        if (BlockIndex(_selected) is not int i || i >= _design.Blocks.Count) return;
+        var copy = _design.Blocks[i].Clone();
+        copy.Half = false;
+        int at = Math.Max(i, ScanReport.Partner(_design.Blocks, i)) + 1;
+        Change(d => { d.Blocks.Insert(at, copy); Tidy(d.Blocks); }, structural: true);
+        Select($"b{_design.Blocks.IndexOf(copy)}", scrollTo: true);
+    }
+
+    private void RemoveSelected()
+    {
+        if (BlockIndex(_selected) is not int i || i >= _design.Blocks.Count) return;
+        var name = WidgetName(_design.Blocks[i]);
+        Change(d => { d.Blocks.RemoveAt(i); Tidy(d.Blocks); }, structural: true);
+        Select(null);
+        Say($"Removed the {name.ToLowerInvariant()}. Ctrl+Z brings it back.");
+    }
+
+    /// <summary>A half-width piece with nothing beside it goes back to full width, so the page never has gaps.</summary>
+    private static void Tidy(List<ReportBlock> blocks)
+    {
+        for (int i = 0; i < blocks.Count; i++)
+            if (blocks[i].Half && (!ScanReport.Halfable(blocks[i]) || ScanReport.Partner(blocks, i) < 0)) blocks[i].Half = false;
+    }
+
+    // ── Dragging onto the page ───────────────────────────────────────────────
+
+    /// <summary>Where a drop lands: insert at an index, or beside a piece (which then shares the row).</summary>
+    private sealed record DropPlan(int Insert, int Beside, bool Left, Rect Marker, bool Box, string Label);
+
+    private DropPlan? PlanDrop(int page, Point pt, ReportBlock incoming, int? moving)
+    {
+        var blocks = _design.Blocks;
+        var size = page < _pageSizes.Count ? _pageSizes[page] : new PdfLinks.Page(612, 792);
+        var rows = _parts.Where(p => p.Page == page && SubPart(p.Id) == null && BlockIndex(p.Id) is int i && i < blocks.Count)
+            .Select(p => (Index: BlockIndex(p.Id)!.Value, R: new Rect(p.X, p.Y, p.Width, Math.Max(p.Height, 2)))).ToList();
+        double x0 = 36, w = size.Width - 72;
+        if (rows.Count == 0)
         {
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = b.KindName + (b.Half ? "  ·  half width" : ""), FontWeight = FontWeights.SemiBold });
-            if (b.Summary is { Length: > 0 } s) text.Children.Add(PageKit.Muted(s));
-            var row = new DockPanel();
-            var icon = PieceIcon(b.Kind, b.Chart);
-            DockPanel.SetDock(icon, Dock.Left);
-            row.Children.Add(icon);
-            row.Children.Add(text);
-            _pieces.Items.Add(new ListBoxItem { Content = row, Tag = b, Padding = new Thickness(8, 6, 8, 6) });
+            bool cover = _parts.Any(p => p.Page == page && p.Id == "cover");
+            if (cover) return new DropPlan(0, -1, false, new Rect(24, size.Height - 120, size.Width - 48, 80), true, "Adds it at the start of the report, on the next page");
+            return new DropPlan(blocks.Count, -1, false, new Rect(x0, 70, w, 160), true, "Adds it to the report");
         }
-        _pieces.SelectedIndex = _design.Blocks.Count == 0 ? -1 : Math.Clamp(select, 0, _design.Blocks.Count - 1);
-        _loading = false;
-        if (rebuildProps) BuildProps();
+        var over = rows.Where(r => r.R.Contains(pt)).OrderBy(r => r.R.Width * r.R.Height).Select(r => (int?)rows.IndexOf(r)).FirstOrDefault();
+        if (over is int o)
+        {
+            var (idx, rect) = rows[o];
+            var target = blocks[idx];
+            bool besideOk = ScanReport.Halfable(incoming) && ScanReport.Halfable(target) && ScanReport.Partner(blocks, idx) < 0 && moving != idx;
+            double fx = (pt.X - rect.X) / Math.Max(1, rect.Width);
+            if (besideOk && fx < 0.3)
+                return new DropPlan(idx, idx, true, new Rect(rect.X, rect.Y, rect.Width / 2 - 6, rect.Height), true, "Sits on the left; this moves over");
+            if (besideOk && fx > 0.7)
+                return new DropPlan(idx + 1, idx, false, new Rect(rect.X + rect.Width / 2 + 6, rect.Y, rect.Width / 2 - 6, rect.Height), true, "Sits on the right; this moves over");
+            bool before = pt.Y < rect.Y + rect.Height / 2;
+            int partner = ScanReport.Partner(blocks, idx);
+            var rowRects = rows.Where(r => r.Index == idx || r.Index == partner).Select(r => r.R).ToList();
+            double top = rowRects.Min(r => r.Top), bottom = rowRects.Max(r => r.Bottom);
+            int at = partner >= 0 ? (before ? Math.Min(idx, partner) : Math.Max(idx, partner) + 1) : before ? idx : idx + 1;
+            return new DropPlan(at, -1, false, new Rect(x0, before ? top - 7 : bottom + 4, w, 3), false, "");
+        }
+        var below = rows.Where(r => r.R.Top >= pt.Y).OrderBy(r => r.R.Top).ToList();
+        if (below.Count > 0)
+        {
+            int idx = below[0].Index, partner = ScanReport.Partner(blocks, idx);
+            return new DropPlan(partner >= 0 ? Math.Min(idx, partner) : idx, -1, false, new Rect(x0, below[0].R.Top - 7, w, 3), false, "");
+        }
+        var last = rows.OrderByDescending(r => r.R.Bottom).First();
+        int lp = ScanReport.Partner(blocks, last.Index);
+        return new DropPlan(Math.Max(last.Index, lp) + 1, -1, false, new Rect(x0, last.R.Bottom + 4, w, 3), false, "");
     }
 
-    /// <summary>A glyph per kind of piece (and per chart style), so the list reads at a glance.</summary>
-    internal static string PieceGlyph(BlockKind kind, ChartKind chart) => kind switch
+    private (ReportBlock Block, int? From)? Dragged(IDataObject data)
     {
-        BlockKind.Heading => "\uE8D2",
-        BlockKind.Text => "\uE70F",
-        BlockKind.Numbers => "\uE8EF",
-        BlockKind.Chart => chart switch { ChartKind.Donut => "\uEB05", ChartKind.Bars => "\uE9D2", ChartKind.Meters => "\uEC4A", _ => "\uE80A" },
-        BlockKind.AddressMap => "\uF0E2",
-        BlockKind.Connections => "\uE968",
-        BlockKind.WorthALook => "\uE7BA",
-        BlockKind.Devices => "\uE8FD",
-        BlockKind.About => "\uE946",
-        _ => "\uE7C3",
+        if (data.GetDataPresent(MoveFormat) && data.GetData(MoveFormat) is int from && from < _design.Blocks.Count) return (_design.Blocks[from], from);
+        if (data.GetDataPresent(WidgetFormat) && data.GetData(WidgetFormat) is string name && Widgets.FirstOrDefault(w => w.Name == name) is { } widget) return (widget.Make(), null);
+        return null;
+    }
+
+    private void ApplyDrop(DropPlan plan, ReportBlock incoming, int? from)
+    {
+        if (from is int f && (plan.Insert == f || plan.Insert == f + 1) && plan.Beside < 0 && ScanReport.Partner(_design.Blocks, f) < 0) return; // dropped where it was
+        Change(d =>
+        {
+            var blocks = d.Blocks;
+            var moving = from is int fi ? blocks[fi] : incoming;
+            int insert = plan.Insert, beside = plan.Beside;
+            if (from is int f2)
+            {
+                blocks.RemoveAt(f2);
+                if (insert > f2) insert--;
+                if (beside > f2) beside--;
+            }
+            if (beside >= 0)
+            {
+                blocks[beside].Half = true;
+                moving.Half = true;
+                insert = plan.Left ? beside : beside + 1;
+            }
+            else moving.Half = false; // a row of its own is full width
+            blocks.Insert(Math.Clamp(insert, 0, blocks.Count), moving);
+            Tidy(blocks);
+            incoming = moving;
+        }, structural: true);
+        Select($"b{_design.Blocks.IndexOf(incoming)}");
+        Say(plan.Beside >= 0 ? "Placed side by side. Drag it into a gap between rows to give it a row of its own." : "");
+    }
+
+    private void ClearDrop()
+    {
+        if (_drop == null) return;
+        _drop = null;
+        DrawOverlays();
+    }
+
+    // ── The page and its overlay ─────────────────────────────────────────────
+
+    private void WireCanvas(Canvas c, int page)
+    {
+        c.MouseMove += (_, e) =>
+        {
+            var pt = e.GetPosition(c);
+            if (_dragFrom is int from && e.LeftButton == MouseButtonState.Pressed)
+            {
+                if ((pt - _dragStart).Length > 6)
+                {
+                    _dragFrom = null;
+                    Say("Drop it between rows, or beside a chart or text.");
+                    DragDrop.DoDragDrop(c, new DataObject(MoveFormat, from), DragDropEffects.Move);
+                    ClearDrop();
+                }
+                return;
+            }
+            var hit = HitTest(page, pt);
+            if (hit != _hover) { _hover = hit; DrawOverlays(); }
+            c.Cursor = hit == null ? Cursors.Arrow : BlockIndex(hit) != null && hit == _selected ? Cursors.SizeAll : Cursors.Hand;
+        };
+        c.MouseLeave += (_, _) => { if (_hover != null) { _hover = null; DrawOverlays(); } };
+        c.MouseLeftButtonDown += (_, e) =>
+        {
+            var pt = e.GetPosition(c);
+            var hit = HitTest(page, pt);
+            if (e.ClickCount == 2 && hit != null) { Select(hit); BeginInline(hit); e.Handled = true; return; }
+            if (hit != _selected) Select(hit);
+            _dragFrom = BlockIndex(hit);
+            _dragStart = pt;
+            Focus();
+            e.Handled = true;
+        };
+        c.MouseLeftButtonUp += (_, _) => _dragFrom = null;
+        c.AllowDrop = true;
+        c.DragOver += (_, e) =>
+        {
+            e.Handled = true;
+            if (Dragged(e.Data) is not { } d) { e.Effects = DragDropEffects.None; return; }
+            var plan = PlanDrop(page, e.GetPosition(c), d.Block, d.From);
+            e.Effects = plan == null ? DragDropEffects.None : d.From != null ? DragDropEffects.Move : DragDropEffects.Copy;
+            if (plan != _drop?.Plan) { _drop = plan == null ? null : (plan, page); DrawOverlays(); }
+            AutoScroll(e.GetPosition(_scroll));
+        };
+        c.DragLeave += (_, _) => ClearDrop();
+        c.Drop += (_, e) =>
+        {
+            e.Handled = true;
+            var d = Dragged(e.Data);
+            var plan = d == null ? null : PlanDrop(page, e.GetPosition(c), d.Value.Block, d.Value.From);
+            _drop = null;
+            if (d != null && plan != null) ApplyDrop(plan, d.Value.Block, d.Value.From);
+            else DrawOverlays();
+        };
+    }
+
+    /// <summary>Scrolls the report while dragging near its top or bottom edge.</summary>
+    private void AutoScroll(Point p)
+    {
+        const double edge = 50;
+        if (p.Y < edge) _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset - 18);
+        else if (p.Y > _scroll.ViewportHeight - edge) _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset + 18);
+    }
+
+    /// <summary>The smallest tagged part under the pointer.</summary>
+    private string? HitTest(int page, Point pt) =>
+        _parts.Where(p => p.Page == page && Grow(p).Contains(pt.X, pt.Y)).OrderBy(p => Math.Round(Grow(p).Area)).ThenByDescending(p => p.Id.Length).FirstOrDefault()?.Id;
+
+    /// <summary>Page breaks are a point tall on the page: give them something to click.</summary>
+    private PdfPart Grow(PdfPart p) => p.Height < 4 ? p with { Y = p.Y - 6, Height = 12 } : p;
+
+    private void DrawOverlays()
+    {
+        for (int page = 0; page < _overlays.Count; page++)
+        {
+            var c = _overlays[page];
+            c.Children.Clear();
+            // Page breaks always show where they are.
+            foreach (var p in _parts.Where(p => p.Page == page && SubPart(p.Id) == null && BlockIndex(p.Id) is int i && i < _design.Blocks.Count && _design.Blocks[i].Kind == BlockKind.PageBreak))
+            {
+                var line = new Line { X1 = p.X, X2 = p.X + p.Width, Y1 = p.Y, Y2 = p.Y, StrokeThickness = 1, StrokeDashArray = [4, 3], Stroke = Accent(0.8) };
+                c.Children.Add(line);
+                Chip(c, "Page break", p.X + p.Width / 2 - 30, p.Y - 8, Accent(0.85));
+            }
+            if (_selected != null && BlockIndex(_selected) is int bi && SubPart(_selected) != null)
+                foreach (var p in _parts.Where(p => p.Page == page && p.Id == $"b{bi}")) Box(c, Grow(p), Accent(0.45), 1, dashed: true);
+            if (_hover != null && _hover != _selected)
+                foreach (var p in _parts.Where(p => p.Page == page && p.Id == _hover)) Box(c, Grow(p), Accent(0.75), 1.2, dashed: true);
+            if (_selected != null)
+            {
+                var mine = _parts.Where(p => p.Page == page && p.Id == _selected).ToList();
+                foreach (var p in mine) Box(c, Grow(p), Accent(1), 2, dashed: false);
+                if (mine.Count > 0 && _parts.First(p => p.Id == _selected).Page == page)
+                {
+                    var first = Grow(mine[0]);
+                    Chip(c, PartName(_selected), first.X, Math.Max(0, first.Y - 17), Accent(1));
+                    if (BlockIndex(_selected) is int si && SubPart(_selected) == null) Toolbar(c, first, si);
+                }
+            }
+            if (_drop is { } drop && drop.Page == page)
+            {
+                var m = drop.Plan.Marker;
+                var r = new Rectangle { Width = m.Width, Height = m.Height, RadiusX = 3, RadiusY = 3, Fill = drop.Plan.Box ? Accent(0.18) : Accent(1), Stroke = drop.Plan.Box ? Accent(1) : null, StrokeThickness = 1.5, StrokeDashArray = drop.Plan.Box ? [4, 2] : null, IsHitTestVisible = false };
+                Canvas.SetLeft(r, m.X); Canvas.SetTop(r, m.Y);
+                c.Children.Add(r);
+                if (drop.Plan.Label.Length > 0) Chip(c, drop.Plan.Label, m.X + 6, m.Y + 6, Accent(1));
+            }
+        }
+        if (_pendingScroll != null && _parts.FirstOrDefault(p => p.Id == _pendingScroll) is { } target && target.Page < _overlays.Count)
+        {
+            _pendingScroll = null;
+            var canvas = _overlays[target.Page];
+            Dispatcher.BeginInvoke(() =>
+            {
+                _pages.UpdateLayout();
+                if (!canvas.IsDescendantOf(_pages)) return;
+                var top = canvas.TransformToAncestor(_pages).Transform(new Point(target.X, target.Y)).Y;
+                var bottom = canvas.TransformToAncestor(_pages).Transform(new Point(target.X, target.Y + target.Height)).Y;
+                // Only scroll when it's out of sight: above the view, or below it.
+                if (top < _scroll.VerticalOffset || bottom > _scroll.VerticalOffset + _scroll.ViewportHeight)
+                    _scroll.ScrollToVerticalOffset(Math.Max(0, top - 60));
+            }, DispatcherPriority.Background);
+        }
+    }
+
+    private string PartName(string id) => id switch
+    {
+        "cover" => "Cover page", "cover.logo" => "Logo", "cover.brand" => "Product name", "cover.title" => "Report title",
+        "cover.subtitle" => "Line above the title", "cover.by" => "Date, company, author", "cover.numbers" => "Scan numbers",
+        "cover.text" => "Cover text", "header" => "Page header", "footer" => "Page footer", "empty" => "Empty report",
+        _ when SelectedBlockFor(id) is { } b => SubPart(id) switch { "title" => WidgetName(b) + " · title", "text" => WidgetName(b) + " · text", _ => WidgetName(b) },
+        _ => id,
     };
 
-    private static Border PieceIcon(BlockKind kind, ChartKind chart)
+    private ReportBlock? SelectedBlockFor(string id) => BlockIndex(id) is int i && i < _design.Blocks.Count ? _design.Blocks[i] : null;
+
+    private Brush Accent(double opacity)
     {
-        var glyph = new TextBlock { Text = PieceGlyph(kind, chart), FontSize = 15, Foreground = System.Windows.Media.Brushes.White,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        glyph.SetResourceReference(StyleProperty, "Icon");
-        glyph.Foreground = System.Windows.Media.Brushes.White;
-        var box = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 10, 0), Child = glyph,
-            VerticalAlignment = VerticalAlignment.Center };
-        box.SetResourceReference(Border.BackgroundProperty, "BrandBrush");
-        return box;
+        var c = (TryFindResource("AccentBrush") as SolidColorBrush)?.Color ?? Color.FromRgb(0x25, 0x7d, 0xe0);
+        return new SolidColorBrush(Color.FromArgb((byte)(opacity * 255), c.R, c.G, c.B));
     }
 
-    private ReportBlock? Selected => _pieces.SelectedIndex is var i && i >= 0 && i < _design.Blocks.Count ? _design.Blocks[i] : null;
-
-    private void Move(int by)
+    private static void Box(Canvas c, PdfPart p, Brush stroke, double thickness, bool dashed)
     {
-        int i = _pieces.SelectedIndex, j = i + by;
-        if (i < 0 || j < 0 || j >= _design.Blocks.Count) return;
-        Change(d => { var b = d.Blocks[i]; d.Blocks.RemoveAt(i); d.Blocks.Insert(j, b); });
-        RefreshPieces(j);
-    }
-
-    private void AddPiece()
-    {
-        var menu = new ContextMenu();
-        void Item(string text, Func<ReportBlock> make) =>
-            menu.Items.Add(new MenuItem { Header = text, Icon = new TextBlock { Text = PieceGlyph(make().Kind, make().Chart) }.Also(t => t.SetResourceReference(StyleProperty, "Icon")) }.Also(m => m.Click += (_, _) =>
-            {
-                int at = Math.Max(0, _pieces.SelectedIndex + 1);
-                Change(d => d.Blocks.Insert(Math.Min(at, d.Blocks.Count), make()));
-                RefreshPieces(at);
-            }));
-        Item("Chart", () => ReportBlock.Chart_(DataSource.DeviceTypes, ChartKind.Donut, "Device types"));
-        Item("Heading", () => new ReportBlock { Kind = BlockKind.Heading, Title = "New section" });
-        Item("Text", () => new ReportBlock { Kind = BlockKind.Text, Title = "Notes", Text = "Write anything here." });
-        Item("Headline numbers", () => new ReportBlock { Kind = BlockKind.Numbers, Title = "At a glance" });
-        Item("Address map", () => new ReportBlock { Kind = BlockKind.AddressMap, Title = "Address map" });
-        Item("How it's connected", () => new ReportBlock { Kind = BlockKind.Connections, Title = "How it's connected" });
-        Item("Worth a look", () => new ReportBlock { Kind = BlockKind.WorthALook, Title = "Worth a look" });
-        Item("Device list", () => new ReportBlock { Kind = BlockKind.Devices, Title = "Devices" });
-        Item("About this report", () => new ReportBlock { Kind = BlockKind.About, Title = "About this report" });
-        Item("Page break", () => new ReportBlock { Kind = BlockKind.PageBreak });
-        menu.PlacementTarget = this; menu.IsOpen = true;
-    }
-
-    private void RemovePiece()
-    {
-        int i = _pieces.SelectedIndex;
-        if (i < 0) return;
-        Change(d => d.Blocks.RemoveAt(i));
-        RefreshPieces(i);
-    }
-
-    /// <summary>Drag a piece up or down the list to move it.</summary>
-    private void WirePieces()
-    {
-        Point start = default;
-        _pieces.SelectionChanged += (_, _) => { if (!_loading) BuildProps(); };
-        _pieces.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(_pieces);
-        _pieces.PreviewMouseMove += (_, e) =>
+        var r = new Rectangle
         {
-            if (e.LeftButton != MouseButtonState.Pressed || _pieces.SelectedIndex < 0) return;
-            var d = e.GetPosition(_pieces) - start;
-            if (Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-            DragDrop.DoDragDrop(_pieces, _pieces.SelectedIndex, DragDropEffects.Move);
+            Width = p.Width + 6, Height = p.Height + 6, Stroke = stroke, StrokeThickness = thickness, RadiusX = 4, RadiusY = 4,
+            StrokeDashArray = dashed ? [3, 2] : null, IsHitTestVisible = false,
         };
-        _pieces.Drop += (_, e) =>
-        {
-            if (e.Data.GetData(typeof(int)) is not int from) return;
-            var over = ItemsControl.ContainerFromElement(_pieces, (DependencyObject)e.OriginalSource) as ListBoxItem;
-            int to = over != null ? _pieces.Items.IndexOf(over) : _design.Blocks.Count - 1;
-            if (to < 0 || to == from) return;
-            Change(x => { var b = x.Blocks[from]; x.Blocks.RemoveAt(from); x.Blocks.Insert(to, b); });
-            RefreshPieces(to);
-        };
+        Canvas.SetLeft(r, p.X - 3); Canvas.SetTop(r, p.Y - 3);
+        c.Children.Add(r);
     }
 
-    private void BuildProps()
+    private static void Chip(Canvas c, string text, double x, double y, Brush back)
     {
-        _props.Children.Clear();
-        if (Selected is not { } b) { _props.Children.Add(PageKit.Muted("Pick a piece on the left.")); return; }
-        _loading = true;
-        _props.Children.Add(new TextBlock { Text = b.KindName, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
-        void Edit(Action<ReportBlock> edit, bool list = true) => Change(d => edit(d.Blocks[_pieces.SelectedIndex]), refreshPieces: list);
-
-        if (b.Kind != BlockKind.PageBreak) _props.Children.Add(Field("Title", b.Title, v => Edit(x => x.Title = v)));
-        if (b.Kind == BlockKind.Text) _props.Children.Add(Field("Text", b.Text, v => Edit(x => x.Text = v, list: false), multiline: true));
-        if (b.Kind == BlockKind.Chart)
+        var chip = new Border
         {
-            _props.Children.Add(PageKit.Label("Shows"));
-            _props.Children.Add(Combo(Enum.GetValues<DataSource>(), b.Source, Names.Source, v => Edit(x => x.Source = v)));
-            _props.Children.Add(PageKit.Label("As"));
-            _props.Children.Add(Combo(Enum.GetValues<ChartKind>(), b.Chart, Names.Chart, v => Edit(x => x.Chart = v)));
-            _props.Children.Add(PageKit.Muted("Donuts suit a few parts; bars and tables suit long lists; meters suit levels such as supplies and addresses used."));
-            _props.Children.Add(PageKit.Label("How many to show"));
-            _props.Children.Add(Combo(new[] { 5, 8, 10, 15, 20 }, b.Top, n => n.ToString(), v => Edit(x => x.Top = v)));
+            Background = back, CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 1, 5, 1), IsHitTestVisible = false,
+            Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 8.5, FontWeight = FontWeights.SemiBold, FontFamily = new FontFamily("Segoe UI") },
+        };
+        Canvas.SetLeft(chip, x); Canvas.SetTop(chip, y);
+        c.Children.Add(chip);
+    }
+
+    /// <summary>Small buttons on the selected piece: up, down, duplicate, remove.</summary>
+    private void Toolbar(Canvas c, PdfPart p, int index)
+    {
+        var bar = new StackPanel { Orientation = Orientation.Horizontal };
+        void B(string glyph, string tip, Action act)
+        {
+            var g = new TextBlock { Text = glyph, FontSize = 9, Foreground = Brushes.White, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") };
+            var b = new Button { Content = g, Width = 18, Height = 16, Padding = new Thickness(0), Margin = new Thickness(1, 0, 0, 0), ToolTip = tip, Background = Accent(1), BorderThickness = new Thickness(0), Cursor = Cursors.Hand };
+            b.Template = ChipButton();
+            b.Click += (_, _) => act();
+            bar.Children.Add(b);
         }
-        if (b.Kind is BlockKind.Chart or BlockKind.Text or BlockKind.Heading)
-            _props.Children.Add(Check("Half width (two in a row sit side by side)", b.Half, v => Edit(x => x.Half = v)));
-        if (b.Kind == BlockKind.Devices)
-            _props.Children.Add(Check("Show why each device is what we think (evidence)", b.Evidence, v => Edit(x => x.Evidence = v)));
-        _loading = false;
+        if (index > 0) B("\uE70E", "Move up", () => MoveSelected(-1));
+        if (index < _design.Blocks.Count - 1) B("\uE70D", "Move down", () => MoveSelected(1));
+        B("\uE8C8", "Duplicate", DuplicateSelected);
+        B("\uE74D", "Remove", RemoveSelected);
+        bar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(bar, p.X + p.Width + 3 - bar.DesiredSize.Width);
+        Canvas.SetTop(bar, Math.Max(0, p.Y - 17));
+        c.Children.Add(bar);
+    }
+
+    private static ControlTemplate? _chipButton;
+    private static ControlTemplate ChipButton()
+    {
+        if (_chipButton != null) return _chipButton;
+        var t = new ControlTemplate(typeof(Button));
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(3));
+        border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        var content = new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        content.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(content);
+        t.VisualTree = border;
+        return _chipButton = t;
+    }
+
+    // ── Typing over text on the page ─────────────────────────────────────────
+
+    private bool TextTarget(string id, out Func<string> get, out Action<string> set, out bool multiline)
+    {
+        var d = _design;
+        multiline = false;
+        (get, set) = id switch
+        {
+            "cover.brand" => (() => d.Brand, v => Change(x => x.Brand = v, "brand")),
+            "cover.title" => (() => d.Title.Length > 0 ? d.Title : _scanTitle, v => Change(x => x.Title = v == _scanTitle ? "" : v, "title")),
+            "cover.subtitle" => (() => d.Subtitle, v => Change(x => x.Subtitle = v, "subtitle")),
+            "cover.text" => (() => d.CoverText, v => Change(x => x.CoverText = v, "covertext")),
+            _ => ((Func<string>, Action<string>))(null!, null!),
+        };
+        if (id == "cover.text") multiline = true;
+        if (get != null) return true;
+        if (BlockIndex(id) is int i && i < d.Blocks.Count)
+        {
+            var b = d.Blocks[i];
+            if (SubPart(id) == "title" && b.Kind is not (BlockKind.PageBreak or BlockKind.Numbers))
+            {
+                get = () => b.Title.Length > 0 ? b.Title : b.Kind == BlockKind.Chart ? Names.Source(b.Source) : "";
+                set = v => Change(x => x.Blocks[i].Title = v, $"b{i}.title");
+                return true;
+            }
+            if (SubPart(id) == "text" && b.Kind is BlockKind.Text or BlockKind.Heading)
+            {
+                multiline = true;
+                get = () => b.Text;
+                set = v => Change(x => x.Blocks[i].Text = v, $"b{i}.text");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void BeginInline(string id)
+    {
+        EndInline(commit: true);
+        if (!TextTarget(id, out var get, out var set, out var multiline)) return;
+        var part = _parts.FirstOrDefault(p => p.Id == id);
+        if (part == null || part.Page >= _overlays.Count) return;
+        var c = _overlays[part.Page];
+        double size = multiline ? 10 : Math.Clamp(part.Height * 0.62, 8, 30);
+        var box = new TextBox
+        {
+            Text = get(), AcceptsReturn = multiline, TextWrapping = TextWrapping.Wrap, FontSize = size, Width = Math.Max(part.Width + 8, 160),
+            MinHeight = part.Height + 8, Padding = new Thickness(2), Background = new SolidColorBrush(Color.FromArgb(0xF4, 0xFF, 0xFF, 0xFF)),
+            Foreground = Brushes.Black, CaretBrush = Brushes.Black, BorderThickness = new Thickness(2), BorderBrush = Accent(1),
+            ToolTip = multiline ? "Ctrl+Enter or click away to finish; Esc to cancel" : "Enter or click away to finish; Esc to cancel",
+        };
+        box.Style = null;
+        Canvas.SetLeft(box, part.X - 4); Canvas.SetTop(box, part.Y - 4);
+        string original = box.Text;
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) { box.Text = original; EndInline(commit: false); e.Handled = true; }
+            else if (e.Key == Key.Enter && (!multiline || Keyboard.Modifiers == ModifierKeys.Control)) { EndInline(commit: true); e.Handled = true; }
+        };
+        bool focused = false;
+        box.GotKeyboardFocus += (_, _) => focused = true;
+        box.LostKeyboardFocus += (_, _) => { if (focused) EndInline(commit: true); };
+        box.Tag = (set, original);
+        _inline = box;
+        c.Children.Add(box);
+        box.Focus();
+        box.SelectAll();
+        Say(multiline ? "Type over it. Ctrl+Enter or click away to finish, Esc to cancel." : "Type over it. Enter or click away to finish, Esc to cancel.");
+    }
+
+    private void EndInline(bool commit)
+    {
+        if (_inline is not { } box) return;
+        _inline = null;
+        var (set, original) = ((Action<string>, string))box.Tag;
+        if (box.Parent is Canvas c) c.Children.Remove(box);
+        if (commit && box.Text != original)
+        {
+            set(box.Text);
+            _snapKey = null;
+            Queue(now: true);
+            BuildProps();
+        }
+        Say("");
+    }
+
+    // ── Keys ─────────────────────────────────────────────────────────────────
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        bool typing = Keyboard.FocusedElement is TextBox or ComboBox;
+        var mods = Keyboard.Modifiers;
+        if (mods == ModifierKeys.Control && e.Key == Key.Z && !typing) { Undo(); e.Handled = true; }
+        else if (((mods == ModifierKeys.Control && e.Key == Key.Y) || (mods == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.Z)) && !typing) { Redo(); e.Handled = true; }
+        else if (typing) return;
+        else if (e.Key == Key.Delete && BlockIndex(_selected) != null) { RemoveSelected(); e.Handled = true; }
+        else if (mods == ModifierKeys.Control && e.Key == Key.D) { DuplicateSelected(); e.Handled = true; }
+        else if (mods == ModifierKeys.Alt && e.SystemKey is Key.Up or Key.Down) { MoveSelected(e.SystemKey == Key.Up ? -1 : 1); e.Handled = true; }
+        else if (e.Key == Key.Escape && _selected != null) { Select(null); e.Handled = true; }
+        else if (e.Key == Key.F2 && _selected != null) { BeginInline(_selected); e.Handled = true; }
     }
 
     // ── Preview and PDF ──────────────────────────────────────────────────────
 
-    private void Queue() { _debounce.Stop(); _debounce.Start(); }
+    private void Queue(bool now = false)
+    {
+        _debounce.Stop();
+        if (now) _ = RenderPreview();
+        else _debounce.Start();
+    }
 
     private async Task RenderPreview()
     {
+        _debounce.Stop();
         int id = ++_renderId;
         var design = _design.Clone();
-        _status.Text = _hosts.Count == 0 ? "No scan results yet: the preview shows an empty report. Run a scan to see your devices in it." : "Updating the preview…";
+        if (_hosts.Count == 0) Say("No scan results yet: the report is empty. Run a scan to see your devices in it.");
         try
         {
-            var pdf = await Task.Run(() => ScanReport.Render(_hosts, _scanTitle, design));
-            var pages = await PdfPages(pdf, 760, 16);
+            var sw = Stopwatch.StartNew();
+            var pdf = await Task.Run(() => ScanReport.Render(_hosts, _scanTitle, design, tagged: true));
             if (id != _renderId) return;
-            _pages.Children.Clear();
-            foreach (var p in pages)
-                _pages.Children.Add(new Border
-                {
-                    // Fits the preview column; never wider than the page's own picture.
-                    Child = new Image { Source = p, Stretch = Stretch.Uniform, MaxWidth = p.PixelWidth }, Margin = new Thickness(0, 0, 0, 16), Background = Brushes.White,
-                    Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 10, ShadowDepth = 1, Opacity = 0.25 },
-                });
-            if (_hosts.Count > 0) _status.Text = $"{pages.Count} page{(pages.Count == 1 ? "" : "s")} shown. Changes are saved as you go.";
+            long tPdf = sw.ElapsedMilliseconds;
+            var (sizes, parts) = await Task.Run(() => PdfLinks.Read(pdf));
+            var pages = await PdfPages(pdf, RasterWidth, 60);
+            if (id != _renderId) return;
+            long tRaster = sw.ElapsedMilliseconds;
+            Timing = $"pdf {tPdf} ms, pictures {tRaster - tPdf} ms";
+            double offset = _scroll.VerticalOffset;
+            _pageSizes = sizes; _parts = parts;
+            ShowPages(pages);
+            _ = _scroll.Dispatcher.BeginInvoke(() => _scroll.ScrollToVerticalOffset(offset), DispatcherPriority.Loaded);
+            if (_selected != null && _selected != "page" && !_parts.Any(p => p.Id == _selected)) { _selected = null; BuildProps(); }
+            DrawOverlays();
+            if (_status.Text.Length == 0 || _status.Tag as string == "pages")
+            {
+                Say($"{sizes.Count} page{(sizes.Count == 1 ? "" : "s")}{(pages.Count < sizes.Count ? $" (first {pages.Count} shown)" : "")} · saved as you go");
+                _status.Tag = "pages";
+            }
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { if (id == _renderId) _status.Text = $"Couldn't draw the preview: {ex.Message}"; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { LastError = ex.ToString(); if (id == _renderId) Say($"Couldn't draw the preview: {ex.Message}"); }
+    }
+
+    /// <summary>The last preview error, for tests.</summary>
+    internal string LastError { get; private set; } = "";
+
+    private void ShowPages(List<BitmapSource> images)
+    {
+        _pages.Children.Clear();
+        _overlays.Clear();
+        for (int i = 0; i < images.Count; i++)
+        {
+            var size = i < _pageSizes.Count ? _pageSizes[i] : new PdfLinks.Page(612, 792);
+            var grid = new Grid { Width = size.Width, Height = size.Height };
+            grid.Children.Add(new Image { Source = images[i], Stretch = Stretch.Fill });
+            var canvas = new Canvas { Background = Brushes.Transparent, ClipToBounds = false };
+            WireCanvas(canvas, i);
+            grid.Children.Add(canvas);
+            // A plain edge, not a drop shadow: shadows on twenty big pages make every redraw slow.
+            var frame = new Border { Child = grid, Background = Brushes.White, BorderThickness = new Thickness(0.75) };
+            frame.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+            _pages.Children.Add(new Viewbox { Child = frame, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, 22), HorizontalAlignment = HorizontalAlignment.Center });
+            _overlays.Add(canvas);
+        }
+        ApplyZoom();
+    }
+
+    /// <summary>Fit width scales each page to the view; otherwise a fixed size, 100% being the paper's real size.</summary>
+    private void ApplyZoom()
+    {
+        double scale = Zooms[Math.Max(0, _zoom.SelectedIndex)].Scale;
+        _scroll.HorizontalScrollBarVisibility = scale == 0 ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        foreach (var v in _pages.Children.OfType<Viewbox>())
+        {
+            if (scale == 0) { v.Width = double.NaN; v.MaxWidth = double.PositiveInfinity; }
+            else { v.Width = ScreenPageWidth * scale; v.MaxWidth = double.PositiveInfinity; }
+        }
     }
 
     /// <summary>Draws PDF pages to pictures with Windows' own PDF reader.</summary>
@@ -451,6 +1362,7 @@ public sealed class ReportDesigner : Window
 
     private void CreatePdf()
     {
+        EndInline(commit: true);
         var save = new SaveFileDialog { Filter = "PDF report (*.pdf)|*.pdf", FileName = SafeName($"{_scanTitle} report") + ".pdf" };
         if (save.ShowDialog(this) != true) return;
         SaveAndClose(save.FileName, openAfter: true);
@@ -461,7 +1373,7 @@ public sealed class ReportDesigner : Window
     internal bool SaveAndClose(string path, bool openAfter)
     {
         try { ScanReport.Write(path, _hosts, _scanTitle, _design); }
-        catch (Exception ex) { _status.Text = $"Couldn't save the PDF: {ex.Message}"; return false; }
+        catch (Exception ex) { Say($"Couldn't save the PDF: {ex.Message}"); return false; }
         Close();
         if (!openAfter) return true;
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
@@ -474,6 +1386,24 @@ public sealed class ReportDesigner : Window
     }
 
     // ── Small parts ──────────────────────────────────────────────────────────
+
+    private void Say(string text) { _status.Text = text; _status.Tag = null; }
+
+    /// <summary>A glyph per kind of piece (and per chart style).</summary>
+    internal static string PieceGlyph(BlockKind kind, ChartKind chart) => kind switch
+    {
+        BlockKind.Heading => "\uE8D2",
+        BlockKind.Text => "\uE8E4",
+        BlockKind.Numbers => "\uE8EF",
+        BlockKind.Chart => chart switch { ChartKind.Donut => "\uEB05", ChartKind.Bars => "\uE9D2", ChartKind.Meters => "\uE9E9", ChartKind.Gauge => "\uEC4A", _ => "\uE80A" },
+        BlockKind.AddressMap => "\uF0E2",
+        BlockKind.Connections => "\uE968",
+        BlockKind.WorthALook => "\uE7BA",
+        BlockKind.Devices => "\uE8FD",
+        BlockKind.About => "\uE946",
+        BlockKind.Engine => "\uE9F5",
+        _ => "\uE7C3",
+    };
 
     private static BitmapImage? Bitmap(byte[] bytes)
     {
@@ -488,17 +1418,18 @@ public sealed class ReportDesigner : Window
 
     private static string SafeName(string name) => string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 
-    private static Border Section(string title, UIElement body) => new()
-    {
-        Margin = new Thickness(0, 14, 0, 0),
-        Child = new StackPanel { Children = { new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) }, body } },
-    };
+    private static TextBlock Section(string title) =>
+        new() { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) };
 
-    private static WrapPanel Wrap(params UIElement[] items)
+    private Button IconButton(string glyph, string tip, Action<Button> click, string? label = null)
     {
-        var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 4) };
-        foreach (var i in items) w.Children.Add(i);
-        return w;
+        var g = new TextBlock { Text = glyph, VerticalAlignment = VerticalAlignment.Center };
+        g.SetResourceReference(StyleProperty, "Icon");
+        object content = label == null ? g : new StackPanel { Orientation = Orientation.Horizontal, Children = { g, new TextBlock { Text = label, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center } } };
+        var b = new Button { Content = content, ToolTip = tip, Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(10, 6, 10, 6) };
+        b.SetResourceReference(StyleProperty, "SubtleButton");
+        b.Click += (_, _) => click(b);
+        return b;
     }
 
     private static Button Small(string text, Action click)
@@ -508,14 +1439,17 @@ public sealed class ReportDesigner : Window
         return b;
     }
 
-    private static StackPanel Field(string label, string value, Action<string> changed, bool multiline = false)
+    private StackPanel Field(string label, string value, Action<string> changed, bool multiline = false, bool focus = false, string placeholder = "")
     {
         var box = new TextBox
         {
-            Text = value, Margin = new Thickness(0, 0, 0, 8), AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
-            MinHeight = multiline ? 120 : 0, VerticalScrollBarVisibility = multiline ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
+            Text = value, Margin = new Thickness(0, 0, 0, 10), AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            MinHeight = multiline ? 110 : 0, MaxHeight = multiline ? 260 : double.PositiveInfinity,
+            VerticalScrollBarVisibility = multiline ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
         };
+        if (placeholder.Length > 0) box.ToolTip = $"Empty: {placeholder}";
         box.TextChanged += (_, _) => changed(box.Text);
+        if (focus) box.Loaded += (_, _) => { box.Focus(); box.CaretIndex = box.Text.Length; };
         return new StackPanel { Children = { PageKit.Label(label), box } };
     }
 
@@ -528,7 +1462,7 @@ public sealed class ReportDesigner : Window
 
     private static ComboBox Combo<T>(IEnumerable<T> values, T current, Func<T, string> name, Action<T> changed)
     {
-        var c = new ComboBox { Margin = new Thickness(0, 0, 0, 8), MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
+        var c = new ComboBox { Margin = new Thickness(0, 0, 0, 8), MinWidth = 120, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var v in values)
         {
             var item = new ComboBoxItem { Content = name(v), Tag = v };

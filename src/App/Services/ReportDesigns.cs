@@ -9,8 +9,10 @@ namespace MultiNetScanner.Services;
 /// </summary>
 public sealed class ReportDesigns
 {
-    public string Selected { get; set; } = "Full report";
+    public string Selected { get; set; } = "Standard report";
     public List<ReportDesign> Mine { get; set; } = new();
+    /// <summary>2 from version 2.0, when the Standard report became the default; older settings are moved onto it once.</summary>
+    public int Version { get; set; }
 
     public const string Extension = "mnreport";
 
@@ -20,14 +22,21 @@ public sealed class ReportDesigns
     /// <summary>Built-in designs first, then the user's.</summary>
     public IEnumerable<ReportDesign> All => ReportDesign.BuiltIns().Concat(Mine);
 
-    public ReportDesign Active => All.FirstOrDefault(d => d.Name == Selected) ?? ReportDesign.Full();
+    public ReportDesign Active => All.FirstOrDefault(d => d.Name == Selected) ?? ReportDesign.Standard();
 
     private static ReportDesigns Load()
     {
         ReportDesigns? r = null;
         try { if (SettingsStore.Read(SettingsStore.ReportDesigns) is { } json) r = JsonSerializer.Deserialize<ReportDesigns>(json); }
         catch (JsonException) { }
-        r ??= new ReportDesigns();
+        r ??= new ReportDesigns { Version = 2 };
+        if (r.Version < 2)
+        {
+            // 2.0's short Standard report is the new starting point; the user's own designs stay in the list.
+            r.Selected = ReportDesign.Standard().Name;
+            r.Version = 2;
+            r.Save();
+        }
         ScanReport.Active = r.Active;
         return r;
     }

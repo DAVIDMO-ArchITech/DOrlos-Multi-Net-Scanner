@@ -128,7 +128,39 @@ public sealed partial class ScanViewModel : ObservableObject
     }
 
     partial void OnAgentsChanged(int value) => Plan.Options.Agents = Math.Clamp(value, 1, 4096);
-    partial void OnNameChanged(string value) { Plan.Name = value; Settings.Save(); }
+    partial void OnNameChanged(string value)
+    {
+        Plan.Name = value;
+        if (!_autoNaming) Plan.AutoName = false; // typed by the user: keep it
+        Settings.Save();
+    }
+
+    private bool _autoNaming;
+
+    /// <summary>The tab's adapter: the one picked for it, or (automatic) the one carrying the default route.</summary>
+    public LocalNetwork? Adapter => Plan.Adapter.Length > 0
+        ? Networks.FirstOrDefault(n => n.AdapterName.Equals(Plan.Adapter, StringComparison.OrdinalIgnoreCase))
+        : LocalNetworks.DefaultRoute(Networks);
+
+    /// <summary>Wired, Wi-Fi or virtual icon for the tab.</summary>
+    public string AdapterGlyph => Adapter is { } a ? LocalNetworks.Glyph(LocalNetworks.Kind(a)) : Plan.Adapter.Length > 0 ? "\uE7BA" : "\uE968";
+
+    public string AdapterTip => Adapter is { } a
+        ? $"{(Plan.Adapter.Length > 0 ? "Scans from" : "Scans from the default route:")} {a.AdapterName} ({a.Description})\nThis PC: {IpUtil.ToText(a.Address)} · {a.Cidr}"
+        : Plan.Adapter.Length > 0 ? $"{Plan.Adapter} isn't connected right now." : "Windows picks the adapter by route.";
+
+    /// <summary>Names the tab after its adapter, unless the user has renamed it.</summary>
+    public void NameFromAdapter(IReadOnlyList<string> taken)
+    {
+        if (!Plan.AutoName || Adapter is not { } a) { OnPropertyChanged(nameof(AdapterGlyph)); OnPropertyChanged(nameof(AdapterTip)); return; }
+        var name = LocalNetworks.ShortName(a, Networks.GroupBy(n => n.AdapterName).Select(g => g.First()).ToList());
+        var unique = name;
+        for (int i = 2; taken.Contains(unique, StringComparer.OrdinalIgnoreCase); i++) unique = $"{name} ({i})";
+        _autoNaming = true;
+        try { Name = unique; } finally { _autoNaming = false; }
+        OnPropertyChanged(nameof(AdapterGlyph));
+        OnPropertyChanged(nameof(AdapterTip));
+    }
     partial void OnSearchChanged(string value) => RefreshFilter();
     partial void OnShowChanged(string value) => RefreshFilter();
 
@@ -164,7 +196,12 @@ public sealed partial class ScanViewModel : ObservableObject
         catch (OperationCanceledException) { }
     }
 
-    public void RefreshNetworks() => Networks = LocalNetworks.Get();
+    public void RefreshNetworks()
+    {
+        Networks = LocalNetworks.Get();
+        OnPropertyChanged(nameof(AdapterGlyph));
+        OnPropertyChanged(nameof(AdapterTip));
+    }
 
     public void AddTarget(string text)
     {
