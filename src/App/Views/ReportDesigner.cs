@@ -42,7 +42,7 @@ public sealed class ReportDesigner : Window
     {
         _hosts = hosts; _scanTitle = scanTitle;
         _design = _store.Active;
-        Title = "Report designer";
+        Title = "Report Creator";
         Owner = owner;
         Width = 1320; Height = 860; MinWidth = 1000; MinHeight = 600;
         WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;

@@ -104,7 +104,7 @@
         <!-- ═══ Filter bar ═══ -->
         <Grid Grid.Row="1" Margin="0,12,0,6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="260"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
@@ -135,25 +135,22 @@
                              ToolTip="Also list addresses that didn't answer"/>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,10,0">
-                    <Run Text="{Binding VisibleCount, Mode=OneWay}"/><Run Text=" shown · "/><Run Text="{Binding AliveCount, Mode=OneWay}"/><Run Text=" live"/>
-                </TextBlock>
                 <Button Style="{StaticResource SubtleButton}" Click="Columns_Click" ToolTip="Choose columns">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE71D;"/>
                 </Button>
-                <Button Style="{StaticResource SubtleButton}" Click="OpenInExcel_Click" ToolTip="Open what's shown in Excel as a formatted workbook (Ctrl+Shift+E)">
+                <Button Style="{StaticResource SubtleButton}" Click="OpenInExcel_Click" ToolTip="Pick the columns, then open what's shown in Excel as a formatted workbook (Ctrl+Shift+E)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE9F9;" FontSize="13"/>
-                        <TextBlock Text="Open in Excel" Margin="6,0,0,0"/>
+                        <TextBlock Text="Workbook Export" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource SubtleButton}" Click="Report_Click" ToolTip="Design and create a PDF report (Ctrl+P)">
+                <Button Style="{StaticResource SubtleButton}" Click="Report_Click" ToolTip="Design a PDF report: pieces, charts, logo and colour, with a live preview (Ctrl+P)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xEA90;" FontSize="13"/>
-                        <TextBlock Text="PDF report" Margin="6,0,0,0"/>
+                        <TextBlock Text="Report Creator" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource SubtleButton}" Click="Export_Click" ToolTip="Export what's shown (Ctrl+E)">
+                <Button Style="{StaticResource SubtleButton}" Click="Export_Click" ToolTip="Export what's shown as PDF, Word, text, CSV, HTML, XML, JSON or an IP list, with the columns you pick (Ctrl+E)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="13"/>
                         <TextBlock Text="Export" Margin="6,0,0,0"/>
@@ -171,8 +168,12 @@
 
         <!-- ═══ Device-type chips ═══ -->
         <StackPanel Grid.Row="2">
-        <TextBlock Text="{Binding GlanceText}" Margin="2,2,0,4" FontWeight="SemiBold" TextWrapping="Wrap"
-                   Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}"/>
+        <DockPanel Margin="2,2,0,4" Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
+            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="12,0,4,0">
+                <Run Text="{Binding VisibleCount, Mode=OneWay}"/><Run Text=" shown · "/><Run Text="{Binding AliveCount, Mode=OneWay}"/><Run Text=" live"/>
+            </TextBlock>
+            <TextBlock Text="{Binding GlanceText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        </DockPanel>
         <ItemsControl ItemsSource="{Binding TypeChips}" Margin="0,2,0,4">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>

@@ -6,7 +6,7 @@ using System.Xml.Linq;
 
 namespace MultiNetScanner.Core;
 
-public enum ExportFormat { Excel, Csv, Tsv, Html, Xml, Json, Text, IpList, IpPortList, Pdf, RawText }
+public enum ExportFormat { Excel, Csv, Tsv, Html, Xml, Json, Text, IpList, IpPortList, Pdf, RawText, Word }
 
 /// <summary>Writes scan results in every format people ask for.</summary>
 public static class Exporter
@@ -15,6 +15,7 @@ public static class Exporter
     [
         (ExportFormat.Pdf, "PDF report", "pdf"),
         (ExportFormat.Excel, "Excel workbook", "xlsx"),
+        (ExportFormat.Word, "Word document", "docx"),
         (ExportFormat.Csv, "CSV (Excel and other spreadsheets)", "csv"),
         (ExportFormat.Tsv, "Tab-separated text", "tsv"),
         (ExportFormat.Html, "HTML report", "html"),
@@ -80,7 +81,7 @@ public static class Exporter
          "Open ports", "Services", "Web", "Shares", "Subnet", "New device", "Comment"];
 
     /// <summary>The formats laid out in columns, where the user can choose which columns go in.</summary>
-    public static bool UsesColumns(ExportFormat f) => f is ExportFormat.Excel or ExportFormat.Csv or ExportFormat.Tsv
+    public static bool UsesColumns(ExportFormat f) => f is ExportFormat.Excel or ExportFormat.Word or ExportFormat.Csv or ExportFormat.Tsv
         or ExportFormat.Html or ExportFormat.Xml or ExportFormat.Text;
 
     private static (string Header, Func<HostResult, string?> Value)[] Pick(IReadOnlyCollection<string>? columns) =>
@@ -91,6 +92,7 @@ public static class Exporter
     {
         if (format == ExportFormat.Excel) { XlsxExport.Write(path, hosts, Pick(columns), title); return; }
         if (format == ExportFormat.Pdf) { ScanReport.Write(path, hosts, title); return; }
+        if (format == ExportFormat.Word) { DocxExport.Write(path, hosts, Pick(columns ?? DefaultColumns), title); return; }
         File.WriteAllText(path, Render(hosts, format, title, columns), new UTF8Encoding(format is ExportFormat.Csv or ExportFormat.Tsv));
     }
 
@@ -98,6 +100,7 @@ public static class Exporter
     {
         ExportFormat.Excel => throw new NotSupportedException("Excel workbooks are binary: use Export()."),
         ExportFormat.Pdf => throw new NotSupportedException("PDF reports are binary: use Export()."),
+        ExportFormat.Word => throw new NotSupportedException("Word documents are binary: use Export()."),
         ExportFormat.RawText => RawText(hosts, title),
         ExportFormat.Csv => Delimited(hosts, ',', Pick(columns)),
         ExportFormat.Tsv => Delimited(hosts, '\t', Pick(columns)),

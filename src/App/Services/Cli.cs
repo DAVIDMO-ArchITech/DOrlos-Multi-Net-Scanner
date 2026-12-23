@@ -30,7 +30,7 @@ public static partial class Cli
 
         Options:
           --out <file>          Write results to a file (format from the extension, or --format; .mnscan opens in the app)
-          --format <f>          xlsx | csv | tsv | html | xml | json | txt | ips | ipports
+          --format <f>          xlsx | docx | pdf | csv | tsv | html | xml | json | txt | raw | ips | ipports
           --profile <p>         fast | standard | deep              (default: standard)
           --agents <n>          Parallel scan agents                (default: by CPU)
           --cores <n>           Limit the scan to n CPU cores
@@ -120,9 +120,10 @@ public static partial class Cli
             var fmt = (Arg(args, "--format") ?? Path.GetExtension(outPath).TrimStart('.')).ToLowerInvariant() switch
             {
                 "xlsx" or "xls" or "excel" => ExportFormat.Excel, "tsv" => ExportFormat.Tsv, "html" or "htm" => ExportFormat.Html, "xml" => ExportFormat.Xml, "json" => ExportFormat.Json,
-                "pdf" => ExportFormat.Pdf, "raw" => ExportFormat.RawText, "txt" or "text" => ExportFormat.Text, "ips" => ExportFormat.IpList, "ipports" => ExportFormat.IpPortList, _ => ExportFormat.Csv,
+                "pdf" => ExportFormat.Pdf, "docx" or "doc" or "word" => ExportFormat.Word, "raw" => ExportFormat.RawText, "txt" or "text" => ExportFormat.Text, "ips" => ExportFormat.IpList, "ipports" => ExportFormat.IpPortList, _ => ExportFormat.Csv,
             };
             if (fmt == ExportFormat.Excel && !outPath.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) outPath = Path.ChangeExtension(outPath, ".xlsx");
+            if (fmt == ExportFormat.Word && !outPath.EndsWith(".docx", StringComparison.OrdinalIgnoreCase)) outPath = Path.ChangeExtension(outPath, ".docx");
             var list = results.Where(h => all || h.IsAlive).OrderBy(h => h.IpValue).ToList();
             Exporter.Export(Path.GetFullPath(outPath), list, fmt, $"Network scan: {targetText}");
             Console.WriteLine($"Saved {list.Count} rows to {Path.GetFullPath(outPath)}");

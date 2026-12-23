@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.91 (2026-12-23)
+
+- Three clear buttons: **Workbook Export** (pick the columns, then open in Excel), **Report Creator** (design a PDF report) and **Export**.
+- **Export** asks what kind of file first: PDF, Word, Excel, web page, plain or raw text, CSV, tab-separated, XML, JSON, an IP list (for Nmap and Angry IP Scanner) or an IP:port list. Then it asks for the columns where they apply.
+- New **Word export** (.docx): a summary and a table of the columns you pick, on landscape pages. Also on the command line: `--out scan.docx`.
+- The left menu's NETWORK and APP labels, which looked like menu items that did nothing, are replaced by a thin divider.
+- The "shown · live" count moved to the summary line, so the toolbar no longer overlaps on smaller windows.
+
 ## 1.8.90 (2026-12-23)
 
 - The report designer closes once the PDF is created, and the PDF opens. If saving fails, it stays open so nothing is lost.
