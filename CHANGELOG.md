@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.89 beta (2026-12-23)
+## 1.8.89 (2026-12-23)
 
 **Fixes and changes from testing**
 
