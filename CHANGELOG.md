@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.92 (2026-12-23)
+
+- The **New** filter is now **New Since Scan**, at the end of the filter buttons after All addresses.
+
 ## 1.8.91 (2026-12-23)
 
 - Three clear buttons: **Workbook Export** (pick the columns, then open in Excel), **Report Creator** (design a PDF report) and **Export**.
