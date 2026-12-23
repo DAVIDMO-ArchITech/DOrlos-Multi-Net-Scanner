@@ -221,3 +221,75 @@ public static class ColumnPicker
         public UniformGrid3() { Columns = 3; }
     }
 }
+
+/// <summary>Export's first question: which kind of file. Grouped, with a line on what each is good for.</summary>
+public static class ExportFormatDialog
+{
+    private static readonly (string Group, (ExportFormat Format, string Name, string Hint)[] Items)[] Groups =
+    [
+        ("Documents", [
+            (ExportFormat.Pdf, "PDF report", "Charts, address map and device list, laid out with the design picked in Report Creator."),
+            (ExportFormat.Word, "Word document (.docx)", "A table of the columns you pick, on landscape pages, ready to edit."),
+            (ExportFormat.Excel, "Excel workbook (.xlsx)", "Devices, Summary and Open ports sheets, with filters on every column."),
+            (ExportFormat.Html, "Web page (.html)", "Opens in any browser; easy to email or put on a share."),
+        ]),
+        ("Text", [
+            (ExportFormat.Text, "Plain text (.txt)", "Every detail of every device, one block per device."),
+            (ExportFormat.RawText, "Raw text (.txt)", "One line per device: IP, MAC, maker, type, name, model, ports."),
+        ]),
+        ("Data and other scanners", [
+            (ExportFormat.Csv, "CSV (.csv)", "For spreadsheets and other tools. Angry IP Scanner and Advanced IP Scanner also export CSV, and this app imports theirs."),
+            (ExportFormat.Tsv, "Tab-separated (.tsv)", "Pastes cleanly into spreadsheets."),
+            (ExportFormat.Xml, "XML (.xml)", "One element per device, for scripts and other programs."),
+            (ExportFormat.Json, "JSON (.json)", "Everything found, for scripts and other programs."),
+            (ExportFormat.IpList, "IP list (.txt)", "One address per line: feeds Nmap (-iL) and Angry IP Scanner's IP list file."),
+            (ExportFormat.IpPortList, "IP:port list (.txt)", "One open port per line, for tools that take host:port."),
+        ]),
+    ];
+
+    public static ExportFormat? Ask(Window? owner, int deviceCount)
+    {
+        var settings = Services.AppSettings.Current;
+        var last = Enum.TryParse<ExportFormat>(settings.LastExportFormat, out var l) ? l : ExportFormat.Excel;
+        var w = DialogUi.MakeWindow(owner, "Export", 720);
+        var root = new StackPanel { Margin = new Thickness(24) };
+        root.Children.Add(DialogUi.Text($"Export {deviceCount} device{(deviceCount == 1 ? "" : "s")} as…", 16, true));
+        var radios = new List<(RadioButton Radio, ExportFormat Format)>();
+        var columns = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        var left = new StackPanel(); var right = new StackPanel();
+        Grid.SetColumn(right, 2);
+        columns.Children.Add(left); columns.Children.Add(right);
+        foreach (var (group, items) in Groups)
+        {
+            var panel = group == "Data and other scanners" ? right : left;
+            var head = DialogUi.Text(group.ToUpperInvariant(), 11, true);
+            head.Margin = new Thickness(0, 14, 0, 2);
+            head.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+            panel.Children.Add(head);
+            foreach (var (format, name, hint) in items)
+            {
+                var r = new RadioButton { Content = name, GroupName = "format", IsChecked = format == last, Margin = new Thickness(0, 6, 0, 0), FontWeight = FontWeights.SemiBold };
+                radios.Add((r, format));
+                panel.Children.Add(r);
+                var h = DialogUi.Text(hint, 12);
+                h.Margin = new Thickness(28, 0, 0, 0);
+                h.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+                panel.Children.Add(h);
+            }
+        }
+        root.Children.Add(columns);
+        var ok = DialogUi.Primary("Continue");
+        ok.Click += (_, _) => w.DialogResult = true;
+        foreach (var (r, _) in radios) r.MouseDoubleClick += (_, _) => w.DialogResult = true;
+        root.Children.Add(DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)));
+        w.Content = root;
+        if (w.ShowDialog() != true) return null;
+        var picked = radios.First(x => x.Radio.IsChecked == true).Format;
+        settings.LastExportFormat = picked.ToString();
+        settings.Save();
+        return picked;
+    }
+}

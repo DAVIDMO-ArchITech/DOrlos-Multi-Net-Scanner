@@ -31,6 +31,8 @@ public sealed class AppSettings
     public List<string> HiddenColumns { get; set; } = new() { "TTL", "Workgroup", "Subnet", "Found by", "Model", "OS", "Filtered" };
     /// <summary>The columns picked for Excel, CSV and other column exports; null until the user picks (the defaults are used).</summary>
     public List<string>? ExportColumns { get; set; }
+    /// <summary>The format picked last time in Export, so it's ready next time.</summary>
+    public string? LastExportFormat { get; set; }
     public bool ShowDead { get; set; }
     public bool TrackNewDevices { get; set; }
     /// <summary>Flash the taskbar and chime once when a scan finds new devices while the app is in the background.</summary>

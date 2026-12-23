@@ -406,7 +406,7 @@ public partial class ScanPage : UserControl
     public void Report()
     {
         if (!_vm.HasResults && !_vm.Workspace.Tabs.Any(t => t.HasResults)) { _vm.Status = "Scan first (or open a saved scan), then make a PDF report."; return; }
-        if (ExportSets("PDF report", out _) is not { Count: > 0 } sets) return;
+        if (ExportSets("Report Creator", out _) is not { Count: > 0 } sets) return;
         ReportDesigner.Open(Owner, sets[0].Rows, sets[0].Name);
     }
 
@@ -449,24 +449,26 @@ public partial class ScanPage : UserControl
         if (sets == null) return;
         if (sets.Sum(x => x.Rows.Count) == 0) { _vm.Status = "Nothing to export yet."; return; }
         var rows = sets.SelectMany(x => x.Rows).ToList();
+        // First the kind of file, then (for table formats) the columns, then where to save it.
+        if (ExportFormatDialog.Ask(Owner, rows.Count) is not { } fmt) return;
+        List<string>? columns = null;
+        if (Exporter.UsesColumns(fmt) && (columns = ColumnPicker.Ask(Owner, "Export", rows.Count)) == null) return;
+        var (_, fname, fext) = Exporter.Formats.First(f => f.Format == fmt);
         var dlg = new SaveFileDialog
         {
             Title = separate ? $"Export {sets.Count} scan plans (one file each; the plan's name is added to this name)" : $"Export {rows.Count} device(s)",
             FileName = $"Network scan {DateTime.Now:yyyy-MM-dd HHmm}",
-            Filter = string.Join("|", Exporter.Formats.Select(f => $"{f.Name} (*.{f.Ext})|*.{f.Ext}")),
+            Filter = $"{fname} (*.{fext})|*.{fext}", DefaultExt = fext,
             InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         };
         if (dlg.ShowDialog(Owner) != true) return;
-        var fmt = Exporter.Formats[Math.Clamp(dlg.FilterIndex - 1, 0, Exporter.Formats.Length - 1)].Format;
-        List<string>? columns = null;
-        if (Exporter.UsesColumns(fmt) && (columns = ColumnPicker.Ask(Owner, "Export", rows.Count)) == null) return;
         try
         {
             if (!separate)
             {
                 Exporter.Export(dlg.FileName, rows, fmt, TitleFor(sets[0].Name, rows), columns);
                 _vm.Status = $"Exported {rows.Count} device(s) to {dlg.FileName}";
-                if (fmt is ExportFormat.Html or ExportFormat.Excel or ExportFormat.Pdf) OpenFile(dlg.FileName);
+                if (fmt is ExportFormat.Html or ExportFormat.Excel or ExportFormat.Pdf or ExportFormat.Word) OpenFile(dlg.FileName);
             }
             else
             {
@@ -487,11 +489,11 @@ public partial class ScanPage : UserControl
     /// <summary>Writes what's shown to a workbook in the temp folder and opens it, with no Save dialog.</summary>
     public void OpenInExcel()
     {
-        var sets = ExportSets("Open in Excel", out _);
+        var sets = ExportSets("Workbook Export", out _);
         if (sets == null) return;
         int count = sets.Sum(x => x.Rows.Count);
         if (count == 0) { _vm.Status = "Nothing to open yet."; return; }
-        if (ColumnPicker.Ask(Owner, "Open in Excel", count) is not { } columns) return;
+        if (ColumnPicker.Ask(Owner, "Workbook Export", count) is not { } columns) return;
         try
         {
             var dir = Path.Combine(Path.GetTempPath(), "Multi-Net Scanner");
