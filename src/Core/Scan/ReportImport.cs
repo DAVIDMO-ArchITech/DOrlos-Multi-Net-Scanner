@@ -138,7 +138,7 @@ public static partial class ReportImport
         foreach (var w in from.Web) if (!into.Web.Any(x => x.Url == w.Url)) into.Web.Add(w);
         foreach (var b in from.Banners) into.Banners.TryAdd(b.Key, b.Value);
         foreach (var s in from.Shares) if (!into.Shares.Contains(s)) into.Shares.Add(s);
-        into.Snmp ??= from.Snmp; into.Upnp ??= from.Upnp;
+        into.Snmp ??= from.Snmp; into.SnmpIdentity ??= from.SnmpIdentity; into.Upnp ??= from.Upnp;
         if (string.IsNullOrEmpty(into.Comment)) into.Comment = from.Comment;
     }
 

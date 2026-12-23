@@ -80,16 +80,16 @@ public static class DeviceClassifier
         {
             TextVotes(v, s.Description, 75, "SNMP description");
             TextVotes(v, s.Name, 40, "SNMP name");
+            // The device database knows ~15,000 exact model IDs from makers' MIB files: the strongest evidence there is.
+            if (h.SnmpIdentity is { Type: not DeviceType.Unknown } id)
+            {
+                int weight = id.Match switch { SnmpMatch.Model => 110, SnmpMatch.Family => 95, _ => 50 };
+                v.Add(id.Type, weight, $"SNMP ID: {id.DisplayName}");
+            }
             if (s.ObjectId is { } oid)
             {
-                if (oid.StartsWith("1.3.6.1.4.1.9.")) v.Add(DeviceType.NetworkEquipment, 50, "SNMP: Cisco device");
-                if (oid.StartsWith("1.3.6.1.4.1.318.")) v.Add(DeviceType.Ups, 90, "SNMP: APC power device");
-                if (oid.StartsWith("1.3.6.1.4.1.11.2.3.9")) v.Add(DeviceType.Printer, 90, "SNMP: HP printer");
                 if (oid.StartsWith("1.3.6.1.4.1.311.")) v.Add(DeviceType.PC, 30, "SNMP: Windows");
                 if (oid.StartsWith("1.3.6.1.4.1.8072.")) v.Add(DeviceType.Server, 15, "SNMP: Linux (net-snmp)");
-                if (oid.StartsWith("1.3.6.1.4.1.6574.")) v.Add(DeviceType.Nas, 90, "SNMP: Synology");
-                if (oid.StartsWith("1.3.6.1.4.1.24681.")) v.Add(DeviceType.Nas, 90, "SNMP: QNAP");
-                if (oid.StartsWith("1.3.6.1.4.1.534.")) v.Add(DeviceType.Ups, 90, "SNMP: Eaton power device");
             }
         }
         foreach (var w in h.Web)

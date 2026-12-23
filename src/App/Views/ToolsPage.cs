@@ -5,7 +5,7 @@ using static MultiNetScanner.Views.PageKit;
 
 namespace MultiNetScanner.Views;
 
-/// <summary>Wake-on-LAN by MAC, and the history of every device this PC has seen on its networks.</summary>
+/// <summary>Finding devices (neighbor table, ARP, listening, SNMP), Wake-on-LAN by MAC, and the history of every device this PC has seen on its networks.</summary>
 public sealed class ToolsPage : UserControl
 {
     public sealed record HistoryRow(string Mac, string LastIp, string Name, string Vendor, string Type, DateTime FirstSeen, DateTime LastSeen, string State);
@@ -18,6 +18,7 @@ public sealed class ToolsPage : UserControl
     private readonly TextBox _search = new() { Width = 280, Margin = new Thickness(0, 0, 8, 0) };
     private readonly CheckBox _missingOnly = new() { Content = "Only devices missing from the last scan", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = PageKit.Grid();
+    private readonly DiscoverCard _discover = new();
     private readonly TextBlock _historyInfo = Muted("");
     private List<HistoryRow> _rows = [];
 
@@ -27,7 +28,8 @@ public sealed class ToolsPage : UserControl
         var col = Column(1200);
         col.HorizontalAlignment = HorizontalAlignment.Stretch;
         col.Children.Add(Title("Tools"));
-        col.Children.Add(Subtitle("Wake up a PC from anywhere on your network, and keep track of every device that has ever joined it."));
+        col.Children.Add(Subtitle("Find devices on this network, wake up a PC from anywhere on it, and keep track of every device that has ever joined it."));
+        col.Children.Add(_discover.View);
 
         // ── Wake-on-LAN ──
         col.Children.Add(Card(Stack(

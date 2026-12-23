@@ -36,6 +36,8 @@ public static class Exporter
         ("Vendor", h => h.Vendor),
         ("Vendor country", h => h.VendorCountry),
         ("Model", h => h.Model),
+        ("SNMP object ID", h => h.Snmp?.ObjectId),
+        ("Model support status", h => h.SnmpIdentity?.Status),
         ("OS guess", h => h.OsGuess),
         ("Ping ms", h => h.PingMs?.ToString("0")),
         ("TTL", h => h.Ttl?.ToString()),

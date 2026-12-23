@@ -52,6 +52,8 @@ public sealed class HostResult : INotifyPropertyChanged
     /// <summary>Port → greeting text (software and version).</summary>
     public SortedDictionary<int, string> Banners { get; set; } = new();
     public SnmpInfo? Snmp { get; set; }
+    /// <summary>What the device database says about the SNMP sysObjectID: maker, family and exact model.</summary>
+    public DeviceIdentity? SnmpIdentity { get; set; }
     public UpnpInfo? Upnp { get; set; }
 
     // Identity
@@ -86,7 +88,7 @@ public sealed class HostResult : INotifyPropertyChanged
     [JsonIgnore] public string WebText => string.Join(" · ", Web.Select(w => w.Title ?? w.Server ?? $"HTTP {w.Status}").Distinct());
     [JsonIgnore] public string BannersText => string.Join(" · ", Banners.Select(b => $"{b.Key}: {b.Value}"));
     [JsonIgnore] public string ServicesText => string.Join(", ", OpenPorts.Select(p => PortDatabase.Shared.Short(p)).Where(s => s != null).Distinct());
-    [JsonIgnore] public string Model => FirstOf(UpnpModel, SnmpModel) ?? "";
+    [JsonIgnore] public string Model => FirstOf(SnmpIdentity is { Match: >= SnmpMatch.Family } id ? id.DisplayName : null, UpnpModel, SnmpModel) ?? "";
     [JsonIgnore] public string PingText => PingMs is double p ? (p < 1 ? "<1 ms" : $"{p:0} ms") : "";
     [JsonIgnore] public uint SortKey => IpValue;
 

@@ -314,6 +314,7 @@ public sealed class Scanner
         }
         h.MdnsName = mdnsTask.Result;
         h.Snmp = snmpTask.Result;
+        h.SnmpIdentity = DeviceDatabase.Shared.Identify(h.Snmp?.ObjectId);
 
         // 3) Services that need open ports
         var more = new List<Task>();
