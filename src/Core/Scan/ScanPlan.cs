@@ -18,6 +18,14 @@ public sealed class ScanPlan
     /// <summary>Whether the plan's card is open on the Scan page.</summary>
     public bool Expanded { get; set; } = true;
 
+    /// <summary>A copy safe to save in a scan file someone else may open: the SNMP communities are blanked.</summary>
+    public ScanPlan ForSharing()
+    {
+        var p = Clone();
+        p.Options.SnmpCommunity = "";
+        return p;
+    }
+
     public ScanPlan Clone()
     {
         var p = (ScanPlan)MemberwiseClone();

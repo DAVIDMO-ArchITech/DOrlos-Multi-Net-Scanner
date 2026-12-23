@@ -23,12 +23,16 @@ public sealed class AppSettings
     public string Profile { get; set; } = "Standard";
     public ScanOptions Options { get; set; } = new();
     public List<Favorite> Favorites { get; set; } = new();
+    /// <summary>The SNMPv3 user (passwords encrypted for this Windows user). Used by every scan plan.</summary>
+    public SnmpV3Settings SnmpV3 { get; set; } = new();
     public List<Opener> Openers { get; set; } = Opener.Defaults();
     /// <summary>User comments, keyed by MAC address (or IP when the MAC is unknown).</summary>
     public Dictionary<string, string> Comments { get; set; } = new();
     public List<string> HiddenColumns { get; set; } = new() { "TTL", "Workgroup", "Subnet", "Found by", "Model", "OS", "Filtered" };
     public bool ShowDead { get; set; }
-    public bool TrackNewDevices { get; set; } = true;
+    public bool TrackNewDevices { get; set; }
+    /// <summary>Flash the taskbar and chime once when a scan finds new devices while the app is in the background.</summary>
+    public bool DoorbellNewDevices { get; set; } = true;
     public bool ShowDetails { get; set; } = true;
     public double WindowWidth { get; set; } = 1440;
     public double WindowHeight { get; set; } = 880;
@@ -36,7 +40,6 @@ public sealed class AppSettings
     public string LastFolder { get; set; } = "";
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DOrlosMultiNetScanner");
-    private static string FilePath => Path.Combine(Folder, "settings.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
@@ -47,9 +50,9 @@ public sealed class AppSettings
     {
         try
         {
-            if (File.Exists(FilePath))
+            if (SettingsStore.Read(SettingsStore.Settings) is { } text)
             {
-                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json);
+                var s = JsonSerializer.Deserialize<AppSettings>(text, Json);
                 if (s != null)
                 {
                     if (s.Openers.Count == 0) s.Openers = Opener.Defaults();
@@ -74,13 +77,25 @@ public sealed class AppSettings
 
     public void Save()
     {
-        try
-        {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
-        }
-        catch { }
+        try { SettingsStore.Write(SettingsStore.Settings, JsonSerializer.Serialize(this, Json)); }
+        catch (NotSupportedException) { }
     }
+
+    /// <summary>
+    /// The same settings with passwords left out, for moving between the registry and the settings file:
+    /// SNMPv3 user names stay, their passwords don't; SNMP communities go back to "public".
+    /// </summary>
+    public static string WithoutSecrets(string json)
+    {
+        var s = JsonSerializer.Deserialize<AppSettings>(json, Json);
+        if (s == null) return json;
+        s.SnmpV3.AuthSecret = ""; s.SnmpV3.PrivSecret = "";
+        foreach (var o in s.Plans.Select(p => p.Options).Append(s.Options)) o.SnmpCommunity = "public";
+        return JsonSerializer.Serialize(s, Json);
+    }
+
+    /// <summary>Reads the settings again from wherever they're kept now (after switching between registry and file).</summary>
+    public static void Reload() => _current = Load();
 
     public static string CommentKey(HostResult h) => h.Mac ?? h.Ip;
 }

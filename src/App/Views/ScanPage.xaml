@@ -147,6 +147,12 @@
                         <TextBlock Text="Open in Excel" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
+                <Button Style="{StaticResource SubtleButton}" Click="Report_Click" ToolTip="Design and create a PDF report">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9F9;" FontSize="13"/>
+                        <TextBlock Text="Report" Margin="6,0,0,0"/>
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource SubtleButton}" Click="Export_Click" ToolTip="Export what's shown (Ctrl+E)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="13"/>
@@ -157,7 +163,10 @@
         </Grid>
 
         <!-- ═══ Device-type chips ═══ -->
-        <ItemsControl Grid.Row="2" ItemsSource="{Binding TypeChips}" Margin="0,2,0,4">
+        <StackPanel Grid.Row="2">
+        <TextBlock Text="{Binding GlanceText}" Margin="2,2,0,4" FontWeight="SemiBold" TextWrapping="Wrap"
+                   Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}"/>
+        <ItemsControl ItemsSource="{Binding TypeChips}" Margin="0,2,0,4">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
@@ -173,6 +182,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </StackPanel>
 
         <!-- ═══ Results + details ═══ -->
         <Grid Grid.Row="3">
@@ -233,6 +243,43 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="190"/>
+                    <DataGridTemplateColumn Header="Status" Width="150" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ItemsControl ItemsSource="{Binding Badges}" VerticalAlignment="Center" Focusable="False">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="3" Padding="4,0" Margin="0,0,4,0" ToolTip="{Binding Tip}" BorderThickness="1">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Warn}" Value="True">
+                                                                <Setter Property="Background" Value="#E5484D"/>
+                                                                <Setter Property="BorderBrush" Value="#E5484D"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding Text}" FontSize="9" FontWeight="Bold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Warn}" Value="True"><Setter Property="Foreground" Value="White"/></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTemplateColumn Header="Device type" Width="170" SortMemberPath="DeviceTypeName">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -247,6 +294,7 @@
                     <DataGridTextColumn Header="MAC address" Binding="{Binding Mac}" Width="170" FontFamily="Cascadia Mono, Consolas"/>
                     <DataGridTextColumn Header="Maker" Binding="{Binding Vendor}" Width="200"/>
                     <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="170"/>
+                    <DataGridTextColumn Header="Switch port" Binding="{Binding LocationText}" Width="200"/>
                     <DataGridTextColumn Header="Ping" Binding="{Binding PingText}" Width="64" SortMemberPath="PingMs"/>
                     <DataGridTextColumn Header="TTL" Binding="{Binding Ttl}" Width="50"/>
                     <DataGridTextColumn Header="OS" Binding="{Binding OsGuess}" Width="140"/>

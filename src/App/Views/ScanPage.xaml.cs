@@ -55,36 +55,66 @@ public partial class ScanPage : UserControl
         foreach (var o in Settings.Openers.Where(o => o.AppliesTo(h)).Take(6))
             ActionsList.Items.Add(ActionButton(OpenerGlyph(o), o.Name, () => RunOpener(o, h)));
         if (h.MacValue != null) ActionsList.Items.Add(ActionButton("", "Wake up", () => _ = WakeAsync([h])));
+        if (h.IsAlive && !h.IsThisPc) ActionsList.Items.Add(ActionButton("\uE707", "Where is it?", () =>
+            MessageBox.Show(Owner, string.Join("\n\n", Locator.Describe(h, ip => _vm.Hosts.FirstOrDefault(x => x.IpValue == ip))),
+                $"Where is {(h.Name.Length > 0 ? h.Name : h.Ip)}?", MessageBoxButton.OK, MessageBoxImage.Information)));
         ActionsList.Items.Add(ActionButton("", "Rescan", () => _ = _vm.RescanAsync([h])));
         ActionsList.Items.Add(ActionButton("", "Copy details", () => Copy([Exporter.Render([h], ExportFormat.Text, h.Ip)])));
 
         Rows(IdentityGrid,
             ("Name", h.Name), ("Device type", h.DeviceTypeName.Length > 0 ? $"{h.DeviceTypeName} ({h.DeviceConfidence} confidence)" : null),
+            ("Why we think so", WhyText(h)),
             ("Maker", h.Vendor), ("Maker's country", h.VendorCountry), ("Model", h.Model.Length > 0 ? h.Model : null),
-            ("Operating system", h.OsGuess), ("DNS name", h.DnsName), ("Windows name", h.NetBiosName), ("Bonjour name", h.MdnsName),
+            ("Operating system", h.OsGuess), ("DNS name", h.DnsName is { } dn ? dn + (h.DnsSource is { } ds ? $"  (from {ds})" : "") : null), ("Windows name", h.NetBiosName), ("Bonjour name", h.MdnsName),
             ("Workgroup / domain", h.Workgroup), ("Logged-on user", h.LoggedOnUser),
-            ("Seen before", h.IsAlive && Settings.TrackNewDevices ? (h.IsNew ? "No: new on this network" : "Yes") : null));
+            ("Seen before", h.IsAlive && Settings.TrackNewDevices ? (h.IsNew ? "No: new on this network" : "Yes" + (h.KnownNote is { } kn ? $". {kn}" : "")) : null));
         Rows(NetworkGrid,
             ("IP address", h.Ip), ("MAC address", h.Mac is null ? null : h.Mac + (h.RandomizedMac ? "  (private, randomized by the device)" : "") + $"  · via {h.MacSource}"),
             ("Ping", h.PingMs is null ? (h.IsAlive ? "No reply (found another way)" : null) : $"{h.PingText}  ·  TTL {h.Ttl}"),
             ("Packet loss", h.PingsSent > 1 ? $"{h.PacketLoss:0}% ({h.PingsSent - h.PingsReceived} of {h.PingsSent} lost)" : null),
             ("Found by", h.FoundByText), ("Target", h.Subnet), ("Scan time", h.ScanMs > 0 ? $"{h.ScanMs:N0} ms at {h.ScannedAt:T}" : null),
+            ("IPv6", h.Ipv6.Count > 0 ? string.Join("\n", h.Ipv6) : null),
+            ("Switch port", h.Location is { } loc ? loc.ToString() + $"  · switch at {IpUtil.ToText(loc.SwitchIp)}" : null),
+            ("SNMP", h.SnmpAccess is { } acc ? $"Answered ({acc})" : null),
             ("Gateway", h.IsGateway ? "Yes: this is the router for this network" : null),
             ("Same MAC at", _vm.SameMac(h) is { Count: > 0 } same
                 ? string.Join(", ", same.Select(x => x.Ip)) + "  (normal for routers and firewalls with several networks; otherwise an address conflict or proxy-ARP)" : null),
+            ("Address conflict", h.IpConflict),
             ("Report disagrees", h.Conflict));
         Rows(ServicesGrid,
             ("Open ports", h.OpenPorts.Count > 0 ? string.Join(", ", h.OpenPorts.Select(p => PortDatabase.Shared.Describe(p))) : (h.IsAlive ? "None of the scanned ports" : null)),
             ("Filtered ports", h.FilteredPorts.Count > 0 ? h.FilteredPortsText : null),
+            ("Found by second pass", h.SecondPassPorts.Count > 0 ? string.Join(", ", h.SecondPassPorts.Select(p => PortDatabase.Shared.Describe(p))) + "  (ports this kind of device usually has)" : null),
             ("Web pages", h.Web.Count > 0 ? string.Join("\n", h.Web.Select(w => $"{w.Url}  {w.Title ?? ""}  [{w.Server ?? $"HTTP {w.Status}"}]" + (w.CertSubject != null ? $"  cert: {w.CertSubject}" : ""))) : null),
             ("Greetings", h.Banners.Count > 0 ? string.Join("\n", h.Banners.Select(b => $"{b.Key}: {b.Value}")) : null),
             ("Shared folders", h.Shares.Count > 0 ? string.Join(", ", h.Shares) : null));
         Rows(ReportsGrid,
+            ("Printer", h.Printer is { } pr ? string.Join("  ·  ", new[] { pr.Model, pr.Serial is { } sn ? $"serial {sn}" : null,
+                pr.PageCount is long pc ? $"{pc:N0} pages" : null, pr.Status }.Where(x => !string.IsNullOrEmpty(x))) : null),
+            ("Supplies", h.Printer?.Supplies.Count > 0 ? string.Join("\n", h.Printer.Supplies) : null),
             ("SNMP name", h.Snmp?.Name), ("SNMP says", h.Snmp?.Description), ("SNMP location", h.Snmp?.Location), ("SNMP contact", h.Snmp?.Contact),
             ("UPnP name", h.Upnp?.FriendlyName), ("UPnP maker", h.Upnp?.Manufacturer),
             ("UPnP model", h.Upnp?.Model is null ? null : $"{h.Upnp.Model} {h.Upnp.ModelNumber}".Trim()), ("UPnP type", h.Upnp?.DeviceType),
-            ("UPnP server", h.Upnp?.Server));
+            ("UPnP server", h.Upnp?.Server),
+            ("Devices say", h.Discovery.Count > 0 ? string.Join("\n", h.Discovery.Select(d =>
+                $"{d.Source}: " + string.Join(", ", new[] { d.Name is { Length: > 0 } n ? $"“{n}”" : null, d.MakerModel, d.Firmware is { Length: > 0 } f ? $"firmware {f}" : null, d.Detail }
+                    .Where(x => !string.IsNullOrWhiteSpace(x))))) : null));
         ReportsHeader.Visibility = ReportsGrid.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The strongest reasons behind the device type, and the runner-up when it was close.</summary>
+    private static string? WhyText(HostResult h)
+    {
+        if (h.TypeVotes.Count == 0) return null;
+        var lines = h.TypeVotes.Where(v => v.Type == h.DeviceType && v.Weight > 0).OrderByDescending(v => v.Weight)
+            .Select(v => v.Reason).Distinct().Take(4).Select(r => "• " + r).ToList();
+        var mine = h.TypeVotes.Where(v => v.Type == h.DeviceType).Sum(v => v.Weight);
+        var other = h.TypeVotes.Where(v => v.Type != h.DeviceType).GroupBy(v => v.Type)
+            .Select(g => (Type: g.Key, Score: g.Sum(v => v.Weight), Reason: g.OrderByDescending(v => v.Weight).First().Reason))
+            .OrderByDescending(x => x.Score).FirstOrDefault();
+        if (other.Score > 0 && other.Score >= mine * 0.6)
+            lines.Add($"Could also be: {DeviceTypes.Name(other.Type)} ({other.Reason})");
+        return lines.Count > 0 ? string.Join("\n", lines) : null;
     }
 
     private static void Rows(Grid g, params (string Label, string? Value)[] rows)
@@ -314,6 +344,13 @@ public partial class ScanPage : UserControl
 
     private void Export_Click(object sender, RoutedEventArgs e) => Export();
 
+    /// <summary>The report designer, previewing with this tab's devices (or every tab's, merged, when asked).</summary>
+    private void Report_Click(object sender, RoutedEventArgs e)
+    {
+        if (ExportSets("Report", out _) is not { Count: > 0 } sets) return;
+        ReportDesigner.Open(Owner, sets[0].Rows, sets[0].Name);
+    }
+
     /// <summary>
     /// What to export when there are several tabs: this tab (what's shown), every tab merged into one list, or one
     /// file per tab. Null = cancelled. Each set is (tab name, rows).
@@ -368,7 +405,7 @@ public partial class ScanPage : UserControl
             {
                 Exporter.Export(dlg.FileName, rows, fmt, TitleFor(sets[0].Name, rows));
                 _vm.Status = $"Exported {rows.Count} device(s) to {dlg.FileName}";
-                if (fmt is ExportFormat.Html or ExportFormat.Excel) OpenFile(dlg.FileName);
+                if (fmt is ExportFormat.Html or ExportFormat.Excel or ExportFormat.Pdf) OpenFile(dlg.FileName);
             }
             else
             {

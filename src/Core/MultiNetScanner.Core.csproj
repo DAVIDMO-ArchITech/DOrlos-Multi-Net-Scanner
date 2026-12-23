@@ -21,4 +21,8 @@
     <Using Include="DOrlos.Network" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+  </ItemGroup>
+
 </Project>

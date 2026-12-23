@@ -12,9 +12,11 @@ public static class DeviceClassifier
     private sealed class Votes
     {
         public readonly Dictionary<DeviceType, (int Score, int Best, string Reason)> Map = new();
+        public readonly List<TypeVote> All = new();
         public void Add(DeviceType t, int weight, string reason)
         {
             if (t == DeviceType.Unknown) return;
+            All.Add(new TypeVote(t, weight, reason));
             Map.TryGetValue(t, out var cur);
             Map[t] = (cur.Score + weight, Math.Max(cur.Best, weight), weight > cur.Best ? reason : cur.Reason);
         }
@@ -86,11 +88,25 @@ public static class DeviceClassifier
                 int weight = id.Match switch { SnmpMatch.Model => 110, SnmpMatch.Family => 95, _ => 50 };
                 v.Add(id.Type, weight, $"SNMP ID: {id.DisplayName}");
             }
+            if (h.Printer is { } pr) v.Add(DeviceType.Printer, 105, pr.Model is { } pm ? $"Printer MIB: {pm}" : "answers the standard Printer MIB");
             if (s.ObjectId is { } oid)
             {
                 if (oid.StartsWith("1.3.6.1.4.1.311.")) v.Add(DeviceType.PC, 30, "SNMP: Windows");
                 if (oid.StartsWith("1.3.6.1.4.1.8072.")) v.Add(DeviceType.Server, 15, "SNMP: Linux (net-snmp)");
             }
+        }
+        foreach (var d in h.Discovery)
+        {
+            var (type, weight) = d.Kind switch
+            {
+                "camera" => (DeviceType.SecurityCamera, 100), "recorder" => (DeviceType.Nvr, 95), "printer" => (DeviceType.Printer, d.Source == "IPP" ? 100 : 85),
+                "router" => (DeviceType.Router, 95), "network" => (DeviceType.NetworkEquipment, 90), "media" => (DeviceType.TvMedia, 85),
+                "computer" => (DeviceType.PC, 40), "server-management" => (DeviceType.ServerManagement, 100), "hypervisor" => (DeviceType.Hypervisor, 100),
+                "nas" => (DeviceType.Nas, 95), "smart-home" => (DeviceType.SmartHome, 95), "ups" => (DeviceType.Ups, 95), "server" => (DeviceType.Server, 70),
+                _ => (DeviceType.Unknown, 0),
+            };
+            if (type != DeviceType.Unknown) v.Add(type, weight, $"{d.Source}: {d.MakerModel ?? d.Kind}");
+            TextVotes(v, $"{d.Maker} {d.Model}", 70, $"{d.Source} model");
         }
         foreach (var w in h.Web)
         {
@@ -159,6 +175,7 @@ public static class DeviceClassifier
         foreach (var b in h.Banners.Values) TextVotes(v, b, 30, "service greeting");
         h.OsGuess = h.IsThisPc ? System.Runtime.InteropServices.RuntimeInformation.OSDescription : GuessOs(h);
 
+        h.TypeVotes = v.All.OrderByDescending(x => x.Weight).ToList();
         if (v.Map.Count == 0)
         {
             h.DeviceType = DeviceType.Unknown;

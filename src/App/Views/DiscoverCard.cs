@@ -49,10 +49,12 @@ public sealed class DiscoverCard
     private readonly Button _listen;
     private readonly PktMonListener _listener = new();
     private CancellationTokenSource? _work;
+    private ArpWatch? _arpWatch;
 
     public UIElement View { get; }
 
-    public DiscoverCard()
+    /// <param name="addToScan">Adds addresses to the current scan plan's targets and returns the plan's name.</param>
+    public DiscoverCard(Func<IReadOnlyList<string>, string> addToScan)
     {
         _listen = Button("Listen", "\uE7F6", click: async (_, _) => await ToggleListenAsync());
         _listener.Status += s => Ui(() => _status.Text = s);
@@ -82,6 +84,15 @@ public sealed class DiscoverCard
         });
         live.ToolTip = "Opens Packet Monitor's own live display of ARP, LLDP and CDP in a console window (admin).";
         _listen.ToolTip = "Listens on this PC's network adapters (wired and Wi-Fi) for ARP, LLDP and CDP with Windows' Packet Monitor. Needs admin: Windows asks once.";
+        var add = Button("Add to scan", "\uE710", click: (_, _) =>
+        {
+            var pick = grid.SelectedItems.OfType<Row>().ToList();
+            if (pick.Count == 0) pick = _rows.ToList();
+            if (pick.Count == 0) { _status.Text = "Find some devices first."; return; }
+            var plan = addToScan(pick.Select(r => r.Ip).ToList());
+            _status.Text = $"Added {pick.Count} address(es) to the targets of “{plan}”. Run the scan for the full picture (ports, names, web pages).";
+        });
+        add.ToolTip = "Adds the selected devices (or all of them, when none are selected) to the current scan plan's targets.";
         var ask = Button("Ask", null, click: async (_, _) => await AskOneAsync());
         ask.VerticalAlignment = VerticalAlignment.Bottom;
 
@@ -95,7 +106,8 @@ public sealed class DiscoverCard
             new Border { Height = 8 },
             Row(Stack(Label("One address"), _oneIp), ask,
                 Button("Identify with SNMP", "\uE9D9", click: async (_, _) => await IdentifyAsync()),
-                Button("Clear", null, click: (_, _) => { _rows.Clear(); _byIp.Clear(); _status.Text = ""; })),
+                add,
+                Button("Clear", null, click: (_, _) => { _rows.Clear(); _byIp.Clear(); _arpWatch = null; _status.Text = ""; })),
             _status,
             grid));
     }
@@ -172,7 +184,9 @@ public sealed class DiscoverCard
     {
         var targets = _rows.ToList();
         if (targets.Count == 0) { _status.Text = "Find some devices first (neighbor table, ARP sweep or listening), or type one address and press Ask."; return; }
-        var community = AppSettings.Current.Options.SnmpCommunity;
+        var options = AppSettings.Current.Options;
+        var creds = options.SnmpCredentials().Concat(AppSettings.Current.SnmpV3.Credentials()).ToList();
+        var community = string.Join(", ", creds.Select(c => c.Describe()).Distinct());
         int answered = 0, named = 0, done = 0;
         using var gate = new SemaphoreSlim(32);
         await Task.WhenAll(targets.Select(async r =>
@@ -180,10 +194,10 @@ public sealed class DiscoverCard
             await gate.WaitAsync();
             try
             {
-                var info = await Snmp.GetSystemAsync(r.IpValue, community, 1500, CancellationToken.None);
-                if (info is null) return;
+                var got = await Snmp.GetSystemAsync(r.IpValue, creds, 1500, CancellationToken.None);
+                if (got is not var (info, _)) return;
                 Interlocked.Increment(ref answered);
-                var id = DeviceDatabase.Shared.Identify(info.ObjectId);
+                var id = DeviceDatabase.Shared.Identify(info.ObjectId, info.Description);
                 if (id is { Match: >= SnmpMatch.Family }) Interlocked.Increment(ref named);
                 Ui(() =>
                 {
@@ -197,11 +211,11 @@ public sealed class DiscoverCard
             finally
             {
                 int d = Interlocked.Increment(ref done);
-                Ui(() => _status.Text = $"Asking over SNMP (community “{community}”): {d} of {targets.Count}, {answered} answered…");
+                Ui(() => _status.Text = $"Asking over SNMP ({community}): {d} of {targets.Count}, {answered} answered…");
             }
         }));
         _status.Text = $"SNMP: {answered} of {targets.Count} device(s) answered; the device database named the model of {named}." +
-                       (answered == 0 ? $" Devices only answer when SNMP is on and the community is “{community}” (change it in Settings)." : "");
+                       (answered == 0 ? " Devices only answer when SNMP is on and they accept one of the communities or the v3 user in Settings." : "");
     }
 
     private static string? Short(string? s) => s is null ? null : s.Length > 90 ? s[..90] + "…" : s;
@@ -237,7 +251,14 @@ public sealed class DiscoverCard
             if (a.Kind == ArpKind.Probe && MacAddress.IsUsable(a.SenderMac)) _status.Text = $"A device ({MacAddress.Format(a.SenderMac)}) is joining and checking {IpUtil.ToText(a.TargetIp)} is free.";
             return;
         }
+        _arpWatch ??= new ArpWatch(LocalNetworks.Get().Where(l => l.Gateway != 0).Select(l => l.Gateway), Arp.ReadCache());
         var r = Get(a.SenderIp);
+        if (_arpWatch.Observe(a) is { } alert)
+        {
+            r.Details = "⚠ " + alert.Text;
+            _status.Text = "⚠ " + alert.Text;
+            return; // keep the first owner's MAC in the row
+        }
         r.MacValue = a.SenderMac;
         r.AddMethod(a.Kind == ArpKind.Announcement ? "Heard (announced itself)" : "Heard (ARP)");
     }

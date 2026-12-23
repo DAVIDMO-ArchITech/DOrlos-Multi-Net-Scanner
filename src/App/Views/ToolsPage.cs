@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using MultiNetScanner.Services;
 using MultiNetScanner.ViewModels;
 using static MultiNetScanner.Views.PageKit;
 
@@ -18,18 +19,24 @@ public sealed class ToolsPage : UserControl
     private readonly TextBox _search = new() { Width = 280, Margin = new Thickness(0, 0, 8, 0) };
     private readonly CheckBox _missingOnly = new() { Content = "Only devices missing from the last scan", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = PageKit.Grid();
-    private readonly DiscoverCard _discover = new();
+    private readonly DiscoverCard _discover;
     private readonly TextBlock _historyInfo = Muted("");
     private List<HistoryRow> _rows = [];
 
     public ToolsPage(ScanWorkspace ws)
     {
+        _discover = new DiscoverCard(ips =>
+        {
+            foreach (var ip in ips) ws.Current.AddTarget(ip);
+            return ws.Current.Name;
+        });
         _ws = ws;
         var col = Column(1200);
         col.HorizontalAlignment = HorizontalAlignment.Stretch;
         col.Children.Add(Title("Tools"));
         col.Children.Add(Subtitle("Find devices on this network, wake up a PC from anywhere on it, and keep track of every device that has ever joined it."));
         col.Children.Add(_discover.View);
+        col.Children.Add(new NetworkInfoCard().View);
 
         // ── Wake-on-LAN ──
         col.Children.Add(Card(Stack(
@@ -109,7 +116,7 @@ public sealed class ToolsPage : UserControl
         if (MessageBox.Show(Window.GetWindow(this), $"Forget {macs.Count} device(s)? They'll be flagged as new the next time they're seen.",
                             App.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         foreach (var m in macs) _vm.Known.Devices.Remove(m);
-        _vm.Known.Save();
+        SettingsStore.Save(_vm.Known);
         Refreshed();
     }
 

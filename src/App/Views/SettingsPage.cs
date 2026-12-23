@@ -93,7 +93,12 @@ public sealed class SettingsPage : UserControl
             Check("Bonjour names (mDNS)", "Apple devices, printers, smart speakers.", () => O.Mdns, v => O.Mdns = v),
             Check("UPnP descriptions", "TVs, media players, routers, cameras: model names and makers.", () => O.Upnp, v => O.Upnp = v),
             Check("SNMP", "Printers, switches, UPSes, NAS: system name, description and location.", () => O.Snmp, v => O.Snmp = v),
-            Text("SNMP community", null, () => O.SnmpCommunity, v => O.SnmpCommunity = v),
+            Text("SNMP communities", "Separate several with commas; they're tried at the same time. Never saved into scan files.", () => O.SnmpCommunity, v => O.SnmpCommunity = v),
+            SnmpV3Panel(),
+            Check("Find each device's switch port", "After the scan, reads the MAC tables of switches that answered SNMP (read-only).", () => O.SwitchPorts, v => O.SwitchPorts = v),
+            Check("Smart second pass", "Once a device is identified, also checks the ports that kind of device usually has.", () => O.SmartSecondPass, v => O.SmartSecondPass = v),
+            Check("Device announcements (cameras, printers, TVs, MikroTik, Ubiquiti)", "Asks devices to describe themselves: ONVIF/WS-Discovery, AirPlay, Cast, Roku, IPP, MNDP and Ubiquiti discovery.", () => O.DeviceDiscovery, v => O.DeviceDiscovery = v),
+            Check("Listen on the adapter during the scan", "Uses Windows Packet Monitor to hear ARP, LLDP and CDP while scanning. Windows asks for admin rights once per scan.", () => O.ListenDuringScan, v => O.ListenDuringScan = v),
             Check("Web page titles, server and certificate", null, () => O.WebDetect, v => O.WebDetect = v),
             Check("Service greetings (SSH, FTP, mail, databases, VNC)", null, () => O.Banners, v => O.Banners = v),
             Check("Shared folders", null, () => O.Shares, v => O.Shares = v),
@@ -125,9 +130,21 @@ public sealed class SettingsPage : UserControl
         // ── App ──
         col.Children.Add(Card(Stack(
             Heading("App"),
-            Check("Remember devices and flag new ones", "Keeps a list of MAC addresses seen on your networks (stored only on this PC).",
-                  () => Settings.TrackNewDevices, v => Settings.TrackNewDevices = v, isScanOption: false),
-            Muted($"Settings and device history are stored in {AppSettings.Folder}"))));
+            Check("Remember devices and flag new ones", "Off by default. Recognizes devices across scans by MAC, serial number and name, and flags new ones. Kept in one file on this PC.",
+                  () => Settings.TrackNewDevices, v =>
+                  {
+                      if (v && !Settings.TrackNewDevices && MessageBox.Show(Window.GetWindow(this),
+                              "Turning on device history creates a file:\n\n" +
+                              $"File name:  {System.IO.Path.GetFileName(Services.SettingsStore.DeviceHistoryFile)}\n" +
+                              "File type:  .json (plain JSON text)\n" +
+                              $"Folder:  {System.IO.Path.GetDirectoryName(Services.SettingsStore.DeviceHistoryFile)}\n\n" +
+                              "It keeps the MAC addresses, names and serial numbers of devices seen on your networks, only on this PC. Deleting it starts the history over. Turn it on?",
+                              App.AppName, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) { Refreshed(); return; }
+                      Settings.TrackNewDevices = v;
+                  }, isScanOption: false),
+            Check("Doorbell for new devices", "When a scan finds a device never seen before and the app is in the background, the taskbar button flashes and Windows chimes once.",
+                  () => Settings.DoorbellNewDevices, v => Settings.DoorbellNewDevices = v, isScanOption: false),
+            StoragePanel())));
 
         Content = Scroll(col);
         _building = false;
@@ -178,5 +195,74 @@ public sealed class SettingsPage : UserControl
         p.Margin = new Thickness(0, 4, 0, 8);
         if (hint != null) p.Children.Add(Muted(hint));
         return p;
+    }
+
+    /// <summary>The SNMPv3 user: used by every scan plan, passwords encrypted for this Windows user.</summary>
+    private UIElement SnmpV3Panel()
+    {
+        var v3 = Settings.SnmpV3;
+        var user = new TextBox { Text = v3.User, Width = 220, Margin = new Thickness(0, 0, 12, 0) };
+        var context = new TextBox { Text = v3.Context, Width = 140 };
+        var auth = new ComboBox { Width = 120, Margin = new Thickness(0, 0, 8, 0), ItemsSource = new[] { "None", "MD5", "SHA-1", "SHA-256" }, SelectedIndex = (int)v3.Auth };
+        var priv = new ComboBox { Width = 120, Margin = new Thickness(0, 0, 8, 0), ItemsSource = new[] { "None", "DES", "AES-128" }, SelectedIndex = (int)v3.Priv };
+        var authPw = new PasswordBox { Width = 200 };
+        var privPw = new PasswordBox { Width = 200 };
+        var state = Muted("");
+        void ShowState()
+        {
+            state.Text = !v3.IsSet ? "No v3 user: only the communities above are tried."
+                : $"Saved: {string.Join(", ", v3.Credentials().Select(c => c.Describe()))}. Passwords are stored encrypted for your Windows account"
+                  + (v3.AuthSecret.Length > 0 ? "" : " (no authentication password yet)") + ".";
+            state.FontSize = 12;
+            privPw.IsEnabled = priv.IsEnabled = auth.SelectedIndex > 0;
+        }
+        void Save() { Settings.Save(); ShowState(); }
+        user.TextChanged += (_, _) => { v3.User = user.Text.Trim(); Save(); };
+        context.TextChanged += (_, _) => { v3.Context = context.Text.Trim(); Save(); };
+        auth.SelectionChanged += (_, _) => { v3.Auth = (SnmpAuth)Math.Max(0, auth.SelectedIndex); Save(); };
+        priv.SelectionChanged += (_, _) => { v3.Priv = (SnmpPriv)Math.Max(0, priv.SelectedIndex); Save(); };
+        authPw.PasswordChanged += (_, _) => { v3.AuthPassword = authPw.Password; Save(); };
+        privPw.PasswordChanged += (_, _) => { v3.PrivPassword = privPw.Password; Save(); };
+        authPw.ToolTip = privPw.ToolTip = "Leave empty to keep the saved password. Type to replace it.";
+        ShowState();
+        var panel = Stack(
+            Label("SNMPv3 user (optional)"),
+            Row(Stack(Muted("User name"), user), Stack(Muted("Context (usually empty)"), context)),
+            new Border { Height = 6 },
+            Row(Stack(Muted("Authentication"), auth), Stack(Muted("Authentication password"), authPw)),
+            new Border { Height = 6 },
+            Row(Stack(Muted("Encryption"), priv), Stack(Muted("Encryption password"), privPw)),
+            state);
+        panel.Margin = new Thickness(0, 4, 0, 10);
+        return panel;
+    }
+
+    /// <summary>Registry or one settings file beside the app: where settings and report designs live (device history is its own file).</summary>
+    private UIElement StoragePanel()
+    {
+        var where = Muted(Services.SettingsStore.Location);
+        var reg = new RadioButton { Content = "Windows Registry, for this Windows user (device history, if on, is one file in AppData)", GroupName = "store", Margin = new Thickness(0, 4, 0, 2) };
+        var folder = new RadioButton { Content = "One file beside the app: DOrlos_NetScan_Settings.json (portable: copy the app folder and your settings come along)", GroupName = "store", Margin = new Thickness(0, 2, 0, 4) };
+        void Show() { reg.IsChecked = Services.SettingsStore.Current == Services.SettingsStore.Mode.Registry; folder.IsChecked = !reg.IsChecked; where.Text = "Kept in " + Services.SettingsStore.Location; }
+        void Pick(Services.SettingsStore.Mode m)
+        {
+            if (_building || Services.SettingsStore.Current == m) return;
+            Settings.Save();
+            if (MessageBox.Show(Window.GetWindow(this), "Move settings, report designs and device history there?\n\nUser names come along; passwords and SNMP communities don't, so enter them again after switching.",
+                    App.AppName, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) { Show(); return; }
+            if (Services.SettingsStore.SwitchTo(m, AppSettings.WithoutSecrets) is { } problem) MessageBox.Show(Window.GetWindow(this), problem, App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
+            else
+            {
+                AppSettings.Reload();
+                OuiDatabase.UserDbPath = Services.SettingsStore.CompanionMacDb;
+                OuiDatabase.Reload();
+                MessageBox.Show(Window.GetWindow(this), "Moved. Restart the app so every page uses the new place, and enter SNMP passwords and communities again.", App.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            Show();
+        }
+        reg.Checked += (_, _) => Pick(Services.SettingsStore.Mode.Registry);
+        folder.Checked += (_, _) => Pick(Services.SettingsStore.Mode.AppFolder);
+        Show();
+        return Stack(Label("Where settings, device history and report designs are saved"), reg, folder, where);
     }
 }

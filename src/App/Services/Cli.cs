@@ -29,7 +29,7 @@ public static partial class Cli
                  separated by commas. Use "auto" for every network this PC is connected to.
 
         Options:
-          --out <file>          Write results to a file (format from the extension, or --format)
+          --out <file>          Write results to a file (format from the extension, or --format; .mnscan opens in the app)
           --format <f>          xlsx | csv | tsv | html | xml | json | txt | ips | ipports
           --profile <p>         fast | standard | deep              (default: standard)
           --agents <n>          Parallel scan agents                (default: by CPU)
@@ -105,15 +105,22 @@ public static partial class Cli
         };
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+        o.SnmpV3 = AppSettings.Current.SnmpV3.Credentials();
         var sum = await scanner.RunAsync(targets, o, cts.Token);
         Console.WriteLine($"Done: {sum.Alive} live device(s) of {sum.Scanned:N0} addresses in {sum.Elapsed.TotalSeconds:0.0} s{(sum.Cancelled ? " (stopped)" : "")}.");
 
-        if (Arg(args, "--out") is { } outPath)
+        if (Arg(args, "--out") is { } scanPath && scanPath.EndsWith(".mnscan", StringComparison.OrdinalIgnoreCase))
+        {
+            var hosts = results.Where(h => all || h.IsAlive).OrderBy(h => h.IpValue).ToList();
+            new ScanFile { Targets = targetText, Hosts = hosts }.Save(Path.GetFullPath(scanPath));
+            Console.WriteLine($"Saved {hosts.Count} devices to {Path.GetFullPath(scanPath)} (open it in the app)");
+        }
+        else if (Arg(args, "--out") is { } outPath)
         {
             var fmt = (Arg(args, "--format") ?? Path.GetExtension(outPath).TrimStart('.')).ToLowerInvariant() switch
             {
                 "xlsx" or "xls" or "excel" => ExportFormat.Excel, "tsv" => ExportFormat.Tsv, "html" or "htm" => ExportFormat.Html, "xml" => ExportFormat.Xml, "json" => ExportFormat.Json,
-                "txt" or "text" => ExportFormat.Text, "ips" => ExportFormat.IpList, "ipports" => ExportFormat.IpPortList, _ => ExportFormat.Csv,
+                "pdf" => ExportFormat.Pdf, "raw" => ExportFormat.RawText, "txt" or "text" => ExportFormat.Text, "ips" => ExportFormat.IpList, "ipports" => ExportFormat.IpPortList, _ => ExportFormat.Csv,
             };
             if (fmt == ExportFormat.Excel && !outPath.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) outPath = Path.ChangeExtension(outPath, ".xlsx");
             var list = results.Where(h => all || h.IsAlive).OrderBy(h => h.IpValue).ToList();

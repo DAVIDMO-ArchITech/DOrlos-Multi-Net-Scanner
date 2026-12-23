@@ -47,14 +47,31 @@ public sealed class HostResult : INotifyPropertyChanged
     // Services
     public List<int> OpenPorts { get; set; } = new();
     public List<int> FilteredPorts { get; set; } = new();
+    /// <summary>Open ports found by the smart second pass (ports this kind of device usually has, beyond the port list).</summary>
+    public List<int> SecondPassPorts { get; set; } = new();
+    /// <summary>Where the device is plugged in (switch, port, VLAN), from the switches' MAC tables.</summary>
+    public DeviceLocation? Location { get; set; }
+    /// <summary>The device's IPv6 addresses, matched by MAC from Windows' neighbor table (after an all-nodes ping).</summary>
+    public List<string> Ipv6 { get; set; } = new();
+    /// <summary>Where the DNS name came from when it wasn't a reverse lookup (e.g. "DNS cache").</summary>
+    public string? DnsSource { get; set; }
+    [JsonIgnore] public string LocationText => Location?.ToString() ?? "";
     public List<string> Shares { get; set; } = new();
     public List<WebInfo> Web { get; set; } = new();
     /// <summary>Port → greeting text (software and version).</summary>
     public SortedDictionary<int, string> Banners { get; set; } = new();
     public SnmpInfo? Snmp { get; set; }
+    /// <summary>Which kind of SNMP access worked ("v2c community", "v3 user “x” (SHA + AES128)"): never a secret.</summary>
+    public string? SnmpAccess { get; set; }
+    /// <summary>The credential that worked, kept in memory for follow-up reads (switch tables). Never saved.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public SnmpCredential? SnmpCredential { get; set; }
     /// <summary>What the device database says about the SNMP sysObjectID: maker, family and exact model.</summary>
     public DeviceIdentity? SnmpIdentity { get; set; }
+    /// <summary>Printer or copier details from the standard Printer MIB: model, serial, page count, supplies.</summary>
+    public PrinterInfo? Printer { get; set; }
     public UpnpInfo? Upnp { get; set; }
+    /// <summary>What the device said about itself through discovery protocols and device probes (ONVIF, AirPlay, Roku, IPP, ...).</summary>
+    public List<DiscoveryInfo> Discovery { get; set; } = new();
 
     // Identity
     public DeviceType DeviceType { get; set; }
@@ -62,6 +79,10 @@ public sealed class HostResult : INotifyPropertyChanged
     public string DeviceGlyph => DeviceTypes.Glyph(DeviceType);
     public string? DeviceConfidence { get; set; }
     public string? DeviceReason { get; set; }
+    /// <summary>Every vote the classifier counted, strongest first: the "why we think so".</summary>
+    public List<TypeVote> TypeVotes { get; set; } = new();
+    /// <summary>Every fact with its source and confidence (filled when a scan is saved; see <see cref="EvidenceBuilder"/>).</summary>
+    public List<Evidence> Evidence { get; set; } = new();
     public string? OsGuess { get; set; }
     public bool IsGateway { get; set; }
     /// <summary>Set when an imported report disagrees with the scan (e.g. a different MAC at this IP).</summary>
@@ -80,7 +101,7 @@ public sealed class HostResult : INotifyPropertyChanged
     public bool IsNew { get => _isNew; set => Set(ref _isNew, value); }
 
     // ── Derived, for display ──
-    [JsonIgnore] public string Name => FirstOf(NetBiosName, ShortDns(DnsName), ShortMdns(MdnsName), Snmp?.Name, Upnp?.FriendlyName) ?? "";
+    [JsonIgnore] public string Name => FirstOf(NetBiosName, ShortDns(DnsName), ShortMdns(MdnsName), Snmp?.Name, Upnp?.FriendlyName, Discovery.Select(d => d.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))) ?? "";
     [JsonIgnore] public string FoundByText => string.Join(" + ", FoundBy);
     [JsonIgnore] public string OpenPortsText => string.Join(", ", OpenPorts);
     [JsonIgnore] public string FilteredPortsText => PortScanner.FormatPorts(FilteredPorts);
@@ -88,7 +109,30 @@ public sealed class HostResult : INotifyPropertyChanged
     [JsonIgnore] public string WebText => string.Join(" · ", Web.Select(w => w.Title ?? w.Server ?? $"HTTP {w.Status}").Distinct());
     [JsonIgnore] public string BannersText => string.Join(" · ", Banners.Select(b => $"{b.Key}: {b.Value}"));
     [JsonIgnore] public string ServicesText => string.Join(", ", OpenPorts.Select(p => PortDatabase.Shared.Short(p)).Where(s => s != null).Distinct());
-    [JsonIgnore] public string Model => FirstOf(SnmpIdentity is { Match: >= SnmpMatch.Family } id ? id.DisplayName : null, UpnpModel, SnmpModel) ?? "";
+    [JsonIgnore] public string Model => FirstOf(SnmpIdentity is { Match: SnmpMatch.Model } exact ? exact.DisplayName : null, Printer?.Model,
+        SnmpIdentity is { Match: >= SnmpMatch.Family } id ? id.DisplayName : null, Discovery.Select(d => d.MakerModel).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)), UpnpModel, SnmpModel) ?? "";
+    /// <summary>Small status tags for the results list. Warn badges flag something worth a look.</summary>
+    [JsonIgnore] public IReadOnlyList<HostBadge> Badges
+    {
+        get
+        {
+            var b = new List<HostBadge>();
+            if (IpConflict is { } ipc) b.Add(new("CONFLICT", ipc, true));
+            if (Conflict is { } c) b.Add(new("CHECK", "Imported report disagrees: " + c, true));
+            if (IsGateway) b.Add(new("GATEWAY", "The router for this network", false));
+            if (SnmpAccess is { } s) b.Add(new("SNMP", $"Answers SNMP ({s})", false));
+            if (Location != null) b.Add(new("PORT", Location.ToString(), false));
+            foreach (var d in Discovery.Where(d => d.Source is "LLDP" or "CDP")) b.Add(new(d.Source, $"Announces itself over {d.Source}", false));
+            if (SecondPassPorts.Count > 0) b.Add(new("+PORTS", $"{SecondPassPorts.Count} more port(s) found by the smart second pass", false));
+            return b;
+        }
+    }
+    /// <summary>This device's key in the device history (its first MAC), once matched or added.</summary>
+    [JsonIgnore] public string? KnownId { get; set; }
+    /// <summary>Set when the device was recognized by serial or name instead of its MAC (for example a new randomized MAC).</summary>
+    public string? KnownNote { get; set; }
+    /// <summary>Set when another MAC answered for this address during the scan (an IP conflict, or something posing as it).</summary>
+    public string? IpConflict { get; set; }
     [JsonIgnore] public string PingText => PingMs is double p ? (p < 1 ? "<1 ms" : $"{p:0} ms") : "";
     [JsonIgnore] public uint SortKey => IpValue;
 
@@ -108,3 +152,6 @@ public sealed class HostResult : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 }
+
+/// <summary>A small tag shown next to a device: <paramref name="Warn"/> ones are drawn in the warning color.</summary>
+public sealed record HostBadge(string Text, string Tip, bool Warn);

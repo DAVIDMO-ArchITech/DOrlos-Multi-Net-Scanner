@@ -9,6 +9,9 @@ https://github.com/CommunityToolkit/dotnet
 
 **D.Orlo's Network Engine** (MIT): the shared MAC maker and reference databases. Its own notices list the data sources, including the IANA port registry.
 
+**QuestPDF** 2026.9.2 (QuestPDF contributors), QuestPDF Community License, free for open-source projects; draws the PDF reports. Uses **SkiaSharp** / **Skia** (MIT / BSD-3-Clause).
+https://github.com/QuestPDF/QuestPDF · https://www.questpdf.com/license/
+
 **Microsoft.Data.Sqlite** (.NET Foundation and contributors), MIT License, with **SQLite** (public domain) via SQLitePCLRaw (Apache License 2.0).
 https://github.com/dotnet/efcore · https://sqlite.org
 

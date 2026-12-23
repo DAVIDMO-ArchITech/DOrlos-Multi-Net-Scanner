@@ -16,8 +16,8 @@ public sealed partial class ScanWorkspace : ObservableObject
     [ObservableProperty] private bool _startAll;
 
     /// <summary>Device history, shared by every tab so their NEW and missing flags agree and the file is written by one owner.</summary>
-    public KnownDevices Known { get; private set; } = KnownDevices.Load();
-    public void ReloadKnown() => Known = KnownDevices.Load();
+    public KnownDevices Known { get; private set; } = SettingsStore.LoadKnown();
+    public void ReloadKnown() => Known = SettingsStore.LoadKnown();
 
     public bool HasManyTabs => Tabs.Count > 1;
 

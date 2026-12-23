@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **PDF reports with a designer.** Three built-in designs or your own: add, remove and drag pieces, pick each chart's data and style (donut, bars, meters, table), add a logo, accent colour and paper size, and preview the PDF as you edit. Designs export and import as `.mnreport` files. Also a plain-text report.
+- **Exact models over SNMP** (v1, v2c and v3) from the shared device database: 695 product families from 297 makers. v3 passwords are stored encrypted (DPAPI) and never written to scan files or reports.
+- **Printers and copiers** through the Printer MIB: model, serial and supply levels.
+- **No-login identity readers** for Philips Hue, Shelly, QNAP, HPE iLO, Redfish, UniFi, VMware and NUT.
+- **Find devices** card: neighbor table, ARP sweep, listening for LLDP/CDP/MikroTik/Ubiquiti announcements, and one-address SNMP identify. Listening also runs during a scan.
+- **Device history matches across scans** by MAC, serial number and name. It is now off by default, and the app names the file it will create before turning it on.
+- **Doorbell** for new devices, an **IP conflict** badge, and **Where is it?** (switch port, switch location and LLDP/CDP).
+- **Settings in the registry or one file beside the app** (`DOrlos_NetScan_Settings.json`). Passwords are never carried over when switching.
+- **Missing-file prompt:** if a settings, history or MAC database file the app made is deleted, the app asks you to browse for it or continue with blank settings.
+- The downloaded MAC database is now `DOrlos_MAC_Database_<date>.db`, and the app asks before creating it. The newest matching file is used.
+- Scan plan tabs, and the MAC and device databases moved into the open-source [D.Orlo's Network Engine](https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine).
+
 ## 1.0.1 (2026-12-16)
 
 - Fixed garbled characters in the scan status text at the bottom of the window (for example "Â·" instead of "·").
