@@ -1,32 +1,42 @@
 using System.Windows;
 using System.Windows.Controls;
+using MultiNetScanner.Services;
 using MultiNetScanner.ViewModels;
 using static MultiNetScanner.Views.PageKit;
 
 namespace MultiNetScanner.Views;
 
-/// <summary>Wake-on-LAN by MAC, and the history of every device this PC has seen on its networks.</summary>
+/// <summary>Finding devices (neighbor table, ARP, listening, SNMP), Wake-on-LAN by MAC, and the history of every device this PC has seen on its networks.</summary>
 public sealed class ToolsPage : UserControl
 {
     public sealed record HistoryRow(string Mac, string LastIp, string Name, string Vendor, string Type, DateTime FirstSeen, DateTime LastSeen, string State);
 
-    private readonly ScanViewModel _vm;
+    private readonly ScanWorkspace _ws;
+    private ScanViewModel _vm => _ws.Current;
     private readonly TextBox _wakeMac = new() { Width = 220, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBox _wakeIp = new() { Width = 160, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _wakeStatus = Muted("");
     private readonly TextBox _search = new() { Width = 280, Margin = new Thickness(0, 0, 8, 0) };
     private readonly CheckBox _missingOnly = new() { Content = "Only devices missing from the last scan", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = PageKit.Grid();
+    private readonly DiscoverCard _discover;
     private readonly TextBlock _historyInfo = Muted("");
     private List<HistoryRow> _rows = [];
 
-    public ToolsPage(ScanViewModel vm)
+    public ToolsPage(ScanWorkspace ws)
     {
-        _vm = vm;
+        _discover = new DiscoverCard(ips =>
+        {
+            foreach (var ip in ips) ws.Current.AddTarget(ip);
+            return ws.Current.Name;
+        });
+        _ws = ws;
         var col = Column(1200);
         col.HorizontalAlignment = HorizontalAlignment.Stretch;
         col.Children.Add(Title("Tools"));
-        col.Children.Add(Subtitle("Wake up a PC from anywhere on your network, and keep track of every device that has ever joined it."));
+        col.Children.Add(Subtitle("Find devices on this network, wake up a PC from anywhere on it, and keep track of every device that has ever joined it."));
+        col.Children.Add(_discover.View);
+        col.Children.Add(new NetworkInfoCard().View);
 
         // ── Wake-on-LAN ──
         col.Children.Add(Card(Stack(
@@ -106,7 +116,7 @@ public sealed class ToolsPage : UserControl
         if (MessageBox.Show(Window.GetWindow(this), $"Forget {macs.Count} device(s)? They'll be flagged as new the next time they're seen.",
                             App.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         foreach (var m in macs) _vm.Known.Devices.Remove(m);
-        _vm.Known.Save();
+        SettingsStore.Save(_vm.Known);
         Refreshed();
     }
 

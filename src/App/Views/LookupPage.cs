@@ -58,7 +58,7 @@ public sealed class LookupPage : UserControl
             _summary,
             _grid)));
 
-        _update = Button("Update from the internet", "", primary: true, click: async (_, _) => await UpdateAsync());
+        _update = Button("Download updated companion database", "", primary: true, click: async (_, _) => await UpdateAsync());
         _revert = Button("Use the built-in copy", "", click: (_, _) => Revert());
         col.Children.Add(Card(Stack(
             Heading("MAC database"),
@@ -118,20 +118,31 @@ public sealed class LookupPage : UserControl
         var types = db.CountByType().Where(kv => kv.Key != DeviceType.Unknown).OrderByDescending(kv => kv.Value).Take(14)
                       .Select(kv => $"{DeviceTypes.Name(kv.Key)} {kv.Value:N0}");
         _dbTypes.Text = "Blocks with a known device type: " + string.Join(" · ", types);
-        _revert.Visibility = File.Exists(OuiDatabase.UserDbPath) ? Visibility.Visible : Visibility.Collapsed;
+        _revert.Visibility = Services.SettingsStore.CompanionMacDb != null ? Visibility.Visible : Visibility.Collapsed;
         _main.UpdateDbInfo();
     }
 
     private async Task UpdateAsync()
     {
         if (_updateCts != null) { _updateCts.Cancel(); return; }
+        var newPath = Services.SettingsStore.NewMacDbPath();
+        if (Services.SettingsStore.CompanionMacDb == null && MessageBox.Show(Window.GetWindow(this),
+                "Download updated companion database?\n\nThe newest MAC maker lists (IEEE, Wireshark, maclookup.app) are saved as a separate file that the app uses " +
+                "instead of its built-in copy. Keep it with the app's data.\n\n" +
+                $"File name:  {Path.GetFileName(newPath)}\n" +
+                "File type:  .db (SQLite database)\n" +
+                $"Folder:  {Path.GetDirectoryName(newPath)}\n\n" +
+                "Later updates add a newer file with a later date; the app always uses the newest one. \"Use the built-in copy\" deletes them.",
+                App.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         _updateCts = new CancellationTokenSource();
         _update.Content = "Cancel";
         var before = OuiDatabase.Shared.Count;
         try
         {
             var progress = new Progress<string>(s => _updateStatus.Text = s);
+            OuiDatabase.UserDbPath = newPath;
             var result = await OuiBuilder.UpdateUserDatabaseAsync(progress, _updateCts.Token);
+            Services.SettingsStore.Remember(Services.SettingsStore.DataFolder, Services.SettingsStore.MacDbName, Services.SettingsStore.FileKind.MacDatabase);
             OuiDatabase.Reload();
             int diff = OuiDatabase.Shared.Count - before;
             _updateStatus.Text = $"Updated: {OuiDatabase.Shared.Count:N0} blocks ({(diff >= 0 ? "+" : "")}{diff:N0}). Downloaded from IEEE, Wireshark and maclookup.app.";
@@ -141,6 +152,7 @@ public sealed class LookupPage : UserControl
         finally
         {
             _updateCts = null;
+            OuiDatabase.UserDbPath = Services.SettingsStore.CompanionMacDb;
             _update.Content = Row(Styled(new TextBlock { Text = "", Margin = new Thickness(0, 0, 8, 0), FontSize = 14, Foreground = System.Windows.Media.Brushes.White }, "Icon"), new TextBlock { Text = "Update from the internet" });
             ShowDbInfo();
             Run();
@@ -149,7 +161,8 @@ public sealed class LookupPage : UserControl
 
     private void Revert()
     {
-        try { File.Delete(OuiDatabase.UserDbPath); } catch (Exception ex) { _updateStatus.Text = ex.Message; return; }
+        try { Services.SettingsStore.DeleteMacDbs(); } catch (Exception ex) { _updateStatus.Text = ex.Message; return; }
+        OuiDatabase.UserDbPath = null;
         OuiDatabase.Reload();
         _updateStatus.Text = "Switched back to the copy built into the app.";
         ShowDbInfo();

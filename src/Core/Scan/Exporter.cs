@@ -6,20 +6,22 @@ using System.Xml.Linq;
 
 namespace MultiNetScanner.Core;
 
-public enum ExportFormat { Excel, Csv, Tsv, Html, Xml, Json, Text, IpList, IpPortList }
+public enum ExportFormat { Excel, Csv, Tsv, Html, Xml, Json, Text, IpList, IpPortList, Pdf, RawText }
 
 /// <summary>Writes scan results in every format people ask for.</summary>
 public static class Exporter
 {
     public static readonly (ExportFormat Format, string Name, string Ext)[] Formats =
     [
+        (ExportFormat.Pdf, "PDF report", "pdf"),
         (ExportFormat.Excel, "Excel workbook", "xlsx"),
         (ExportFormat.Csv, "CSV (Excel and other spreadsheets)", "csv"),
         (ExportFormat.Tsv, "Tab-separated text", "tsv"),
         (ExportFormat.Html, "HTML report", "html"),
         (ExportFormat.Xml, "XML", "xml"),
         (ExportFormat.Json, "JSON", "json"),
-        (ExportFormat.Text, "Plain text", "txt"),
+        (ExportFormat.Text, "Plain text (every detail)", "txt"),
+        (ExportFormat.RawText, "Raw text (IP, MAC, device, ports)", "txt"),
         (ExportFormat.IpList, "IP list (one per line)", "txt"),
         (ExportFormat.IpPortList, "IP:port list", "txt"),
     ];
@@ -36,6 +38,11 @@ public static class Exporter
         ("Vendor", h => h.Vendor),
         ("Vendor country", h => h.VendorCountry),
         ("Model", h => h.Model),
+        ("SNMP object ID", h => h.Snmp?.ObjectId),
+        ("Serial", h => h.Printer?.Serial ?? h.Discovery.Select(d => d.Serial).FirstOrDefault(x => !string.IsNullOrEmpty(x))),
+        ("Page count", h => h.Printer?.PageCount?.ToString()),
+        ("Supplies", h => h.Printer?.SuppliesText),
+        ("Model support status", h => h.SnmpIdentity?.Status),
         ("OS guess", h => h.OsGuess),
         ("Ping ms", h => h.PingMs?.ToString("0")),
         ("TTL", h => h.Ttl?.ToString()),
@@ -57,6 +64,7 @@ public static class Exporter
         ("UPnP model", h => h.Upnp is { } u ? $"{u.Manufacturer} {u.Model} {u.ModelNumber}".Trim() : null),
         ("Found by", h => string.Join(" + ", h.FoundBy)),
         ("Subnet", h => h.Subnet),
+        ("Scan", h => h.Plan),
         ("New device", h => h.IsNew ? "Yes" : ""),
         ("Comment", h => h.Comment),
         ("Scanned", h => h.ScannedAt.ToString("yyyy-MM-dd HH:mm:ss")),
@@ -65,12 +73,15 @@ public static class Exporter
     public static void Export(string path, IReadOnlyList<HostResult> hosts, ExportFormat format, string title)
     {
         if (format == ExportFormat.Excel) { XlsxExport.Write(path, hosts, Columns, title); return; }
+        if (format == ExportFormat.Pdf) { ScanReport.Write(path, hosts, title); return; }
         File.WriteAllText(path, Render(hosts, format, title), new UTF8Encoding(format is ExportFormat.Csv or ExportFormat.Tsv));
     }
 
     public static string Render(IReadOnlyList<HostResult> hosts, ExportFormat format, string title) => format switch
     {
         ExportFormat.Excel => throw new NotSupportedException("Excel workbooks are binary: use Export()."),
+        ExportFormat.Pdf => throw new NotSupportedException("PDF reports are binary: use Export()."),
+        ExportFormat.RawText => RawText(hosts, title),
         ExportFormat.Csv => Delimited(hosts, ','),
         ExportFormat.Tsv => Delimited(hosts, '\t'),
         ExportFormat.Html => Html(hosts, title),
@@ -113,6 +124,19 @@ public static class Exporter
                 if (!string.IsNullOrWhiteSpace(v)) sb.AppendLine($"  {header,-18} {v}");
             }
         }
+        return sb.ToString();
+    }
+
+    /// <summary>One line per device: IP, MAC, maker, type, name, model, open ports. Nothing else.</summary>
+    private static string RawText(IReadOnlyList<HostResult> hosts, string title)
+    {
+        static string Cut(string? s, int n) => (s ?? "").Length <= n ? (s ?? "").PadRight(n) : s![..(n - 1)] + "…";
+        var sb = new StringBuilder();
+        sb.AppendLine($"# {title} · {DateTime.Now:yyyy-MM-dd HH:mm} · {hosts.Count} device(s)");
+        sb.AppendLine($"# {"IP",-15} {"MAC",-17} {Cut("Maker", 22)} {Cut("Type", 20)} {Cut("Name", 28)} {Cut("Model", 30)} Ports");
+        foreach (var h in hosts)
+            sb.AppendLine($"{h.Ip,-17} {h.Mac ?? "-",-17} {Cut(h.RandomizedMac ? "(private MAC)" : h.VendorShort ?? h.Vendor, 22)} {Cut(h.DeviceTypeName, 20)} {Cut(h.Name, 28)} {Cut(h.Model, 30)} " +
+                          string.Join(",", h.OpenPorts.Select(p => PortDatabase.Shared.Short(p) is { } sv ? $"{p}/{sv}" : p.ToString())));
         return sb.ToString();
     }
 
@@ -168,7 +192,7 @@ public static class Exporter
         {
             sb.Append($"<tr class=\"{(h.IsAlive ? "" : "dead")}\"><td class=\"mono\">{E(h.Ip)}</td><td>{E(h.Name)}{(h.IsNew ? " <span class=\"new\">NEW</span>" : "")}</td>");
             sb.Append($"<td>{E(h.DeviceTypeName)}</td><td class=\"mono\">{E(h.Mac)}</td><td>{E(h.Vendor)}</td><td>{E(h.PingText)}</td>");
-            sb.Append($"<td>{E(string.Join(", ", h.OpenPorts.Select(PortCatalog.Describe)))}</td><td>{E(string.Join(" · ", new[] { h.WebText, h.SharesText }.Where(s => s.Length > 0)))}</td><td>{E(h.Comment)}</td></tr>");
+            sb.Append($"<td>{E(string.Join(", ", h.OpenPorts.Select(p => PortDatabase.Shared.Describe(p))))}</td><td>{E(string.Join(" · ", new[] { h.WebText, h.SharesText }.Where(s => s.Length > 0)))}</td><td>{E(h.Comment)}</td></tr>");
         }
         sb.Append("</tbody></table><footer>Made with D.Orlo's Multi-Net Scanner</footer></body></html>");
         return sb.ToString();
@@ -179,13 +203,32 @@ public static class Exporter
 public sealed class ScanFile
 {
     public string App { get; set; } = "D.Orlo's Multi-Net Scanner";
-    public int Version { get; set; } = 1;
+    /// <summary>2 adds evidence (every fact with its source, confidence and time) and the classifier's votes. Version 1 files still open.</summary>
+    public int Version { get; set; } = 2;
     public DateTime Saved { get; set; } = DateTime.Now;
+    /// <summary>Every plan's targets, one per line (what older versions read).</summary>
     public string Targets { get; set; } = "";
+    /// <summary>The scan plans used, with their adapters and options. Empty in scans saved before scan plans.</summary>
+    public List<ScanPlan> Plans { get; set; } = new();
     public List<HostResult> Hosts { get; set; } = new();
 
-    public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Exporter.JsonOptions));
+    public void Save(string path)
+    {
+        // Scan files get shared: never write SNMP communities into them.
+        var plans = Plans;
+        Plans = plans.Select(p => p.ForSharing()).ToList();
+        Version = 2;
+        foreach (var h in Hosts) h.Evidence = EvidenceBuilder.Build(h);
+        try { File.WriteAllText(path, JsonSerializer.Serialize(this, Exporter.JsonOptions)); }
+        finally { Plans = plans; }
+    }
 
-    public static ScanFile Load(string path) =>
-        JsonSerializer.Deserialize<ScanFile>(File.ReadAllText(path), Exporter.JsonOptions) ?? throw new InvalidDataException("Not a scan file.");
+    public static ScanFile Load(string path)
+    {
+        var f = JsonSerializer.Deserialize<ScanFile>(File.ReadAllText(path), Exporter.JsonOptions) ?? throw new InvalidDataException("Not a scan file.");
+        // Version 1 has no votes or evidence: work them out again from the facts it does have.
+        foreach (var h in f.Hosts.Where(h => h.IsAlive && h.TypeVotes.Count == 0)) Scanner.Identify(h);
+        foreach (var h in f.Hosts.Where(h => h.Evidence.Count == 0)) h.Evidence = EvidenceBuilder.Build(h);
+        return f;
+    }
 }

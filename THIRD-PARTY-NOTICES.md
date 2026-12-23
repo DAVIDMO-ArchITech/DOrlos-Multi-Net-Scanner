@@ -7,12 +7,20 @@ D.Orlo's Multi-Net Scanner is MIT-licensed (see [LICENSE](LICENSE)). It includes
 **CommunityToolkit.Mvvm** 8.4.2 (.NET Foundation and contributors), MIT License.
 https://github.com/CommunityToolkit/dotnet
 
+**D.Orlo's Network Engine** (MIT): the shared MAC maker and reference databases. Its own notices list the data sources, including the IANA port registry.
+
+**QuestPDF** 2026.9.2 (QuestPDF contributors), QuestPDF Community License, free for open-source projects; draws the PDF reports. Uses **SkiaSharp** / **Skia** (MIT / BSD-3-Clause).
+https://github.com/QuestPDF/QuestPDF · https://www.questpdf.com/license/
+
+**Microsoft.Data.Sqlite** (.NET Foundation and contributors), MIT License, with **SQLite** (public domain) via SQLitePCLRaw (Apache License 2.0).
+https://github.com/dotnet/efcore · https://sqlite.org
+
 **.NET runtime and WPF** (Microsoft), MIT License, bundled in the self-contained release.
 https://github.com/dotnet/runtime · https://github.com/dotnet/wpf
 
 ## MAC address data
 
-The built-in MAC vendor database (`src/Core/Data/oui.db`) is compiled from these public lists. Vendor names, prefixes and countries are factual registry data. The device-type labels, name clean-up and file format are this project's own.
+The built-in MAC vendor database (`oui.db`, part of D.Orlo's Network Engine, `DOrlos-Network-Engine/src/Engine/Data/oui.db`) is compiled from these public lists. Vendor names, prefixes and countries are factual registry data. The device-type labels, name clean-up and file format are this project's own.
 
 **IEEE Registration Authority.** Public listings of MA-L, MA-M, MA-S, IAB and CID assignments.
 https://standards.ieee.org/products-programs/regauth/

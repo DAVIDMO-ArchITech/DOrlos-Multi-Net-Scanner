@@ -50,10 +50,18 @@ It replaces **D.Orlo's Multi-Net Inventory**, an earlier app that could only com
 <td width="50%"><img src="docs/images/device-history.png" alt="Device history and Wake-on-LAN"><br><sub><b>Device history</b>: every device ever seen, when it was first and last seen, and Wake-on-LAN by MAC.</sub></td>
 </tr>
 <tr>
+<td width="50%"><img src="docs/images/report-designer.png" alt="Report designer"><br><sub><b>Report designer</b>: pick the pieces, drag them into order, choose charts and data, add your logo and colour, and watch the PDF preview update.</sub></td>
+<td width="50%"><img src="docs/images/find-devices.png" alt="Find devices card"><br><sub><b>Find devices</b> without a full scan: neighbor table, ARP sweep, listening (LLDP/CDP) and one-address SNMP identify.</sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/settings.png" alt="Settings"><br><sub><b>Every option</b>: profiles, scan agents, CPU cores, ping/ARP limits, ports, identity checks and your own "Open with" commands.</sub></td>
 <td width="50%"><img src="docs/images/light-theme.png" alt="Light theme"><br><sub><b>Light, dark</b> or match Windows.</sub></td>
 </tr>
 </table>
+
+<img src="docs/images/report-pages.png" alt="The first four pages of a PDF report: cover, at a glance with charts, and the address map" width="900">
+
+<sub>A PDF report from the demo network: cover, charts, and an address map of every address scanned.</sub>
 
 **Shortcuts:** `F5` scan · `Esc` stop · `Ctrl+F` search · `Ctrl+Shift+E` open in Excel · `Ctrl+E` export · `Ctrl+S` / `Ctrl+O` save / open a scan · `Ctrl+L` MAC lookup · `Ctrl+C` copy the selected IPs · double-click a device to open it.
 
@@ -97,6 +105,10 @@ Compare the full hash with the matching filename in that version's release notes
 - **Its names:** DNS, Windows/NetBIOS name, workgroup and **logged-on user**, and Bonjour/mDNS.
 - **Its open ports and service greetings:** SSH, FTP, SMTP, Telnet, POP, IMAP, MySQL and VNC banners.
 - **Its MAC maker,** from the built-in database (below), plus TTL and randomized "private" Wi-Fi addresses.
+- **SNMP v1, v2c and v3**, matched against the shared device database of 695 product families and 297 makers, so many devices get their **exact model**. v3 passwords are stored encrypted for your Windows user (DPAPI), and communities and passwords are never written to scan files or reports.
+- **Printers and copiers** through the standard Printer MIB: maker, model, serial and supply levels for Brother, Canon, HP, Lexmark, Ricoh, Kyocera, Xerox, Toshiba, Samsung and others.
+- **What the device tells anyone who asks, with no login:** Philips Hue bridges, Shelly relays, QNAP NAS boxes, HPE iLO, Redfish server controllers, UniFi controllers, VMware hosts and NUT UPS servers.
+- **Listening during the scan:** devices that announce themselves (LLDP, CDP, MikroTik and Ubiquiti discovery) are heard and named as the scan runs.
 
 The 30 device types include Router, Firewall, Switch/AP, PC, Server, Phone, Printer, **Security Camera, NVR, IP Phone, UPS, HVAC/Building Automation, Access Control/Card Reader**, Smart Device/IoT, Smart Speaker, TV/Media, Game Console, NAS, Virtual Machine, Hypervisor, Server Management (iDRAC/iLO/IPMI), Single-Board Computer, Industrial/PLC, AV/Conferencing, Point of Sale, Medical, Wearable, Vehicle/EV charger, and This PC.
 
@@ -108,9 +120,13 @@ The 30 device types include Router, Firewall, Switch/AP, PC, Server, Phone, Prin
 **Does things with devices**
 - **Open with:** web browser (HTTP/HTTPS), shared folders in Explorer, Remote Desktop, SSH, Telnet, FTP, Radmin, VNC, continuous ping and trace route. Only the ones that apply are shown, and you can add your own with `{ip}` `{name}` `{mac}` `{port}` placeholders.
 - **Wake-on-LAN**, **remote restart/shutdown** (Windows PCs where you're an admin), copy, and comments that are remembered per device.
-- **Device history:** every device ever seen is remembered (on this PC only). New devices are flagged **NEW**, and devices that stop answering are listed as **missing**.
+- **Device history** (off by default; the app tells you the file it will create first). Devices are matched across scans by MAC, then serial number, then name, so a laptop that changed network card or a phone with a random MAC is still recognized. New devices are flagged **NEW**, and devices that stop answering are listed as **missing**.
+- **Doorbell:** when a scan finds a device never seen before and the app is in the background, the taskbar button flashes and Windows chimes once.
+- **IP conflict alarm:** if two MACs answer for one address during a scan, the device gets a **CONFLICT** badge.
+- **Where is it?** puts together the switch port a device is plugged into (from the switches' own read-only SNMP tables), where that switch says it lives, and LLDP/CDP announcements.
 
 **Exports and saves**
+- **PDF reports with a designer:** three built-in designs, or your own. Add, remove and drag pieces (headings, headline numbers, charts, address map, connections, device list, your own text), pick each chart's data and style (donut, bars, meters, table), add a company logo and accent colour, and choose Letter or A4. Designs save with your settings and can be exported as `.mnreport` files to share. A plain-text report is there too.
 - **Excel workbook (.xlsx)**: press **Open in Excel** and the results open straight in Excel, with no Save dialog, or export to a file. It has three sheets: **Devices** (every column, bold frozen header, filter buttons, real numbers for ping and TTL, NEW devices highlighted), **Summary** (counts by device type, maker and subnet) and **Open ports** (one row per device and port, ready for a pivot table).
 - Also CSV (Excel-safe), TSV, an **HTML report**, JSON, XML, text, IP list and IP:port list.
 - Save a whole scan (`.mnscan`) and open it later.
@@ -139,6 +155,19 @@ A port suggests a service. The computer managing a UPS may be a separate device.
 
 The PowerChute entries are reference information. The scanner does not currently identify PowerChute from these ports. See Schneider Electric's [PowerChute port reference](https://www.se.com/us/en/faqs/FA373363/) and [Easy UPS network card guide](https://download.se.com/files?p_Doc_Ref=SPD_CCON-NMC3UG_EN&p_File_Name=990-91545G-EN.pdf&p_enDocType=User+guide#page=50).
 
+## Where settings are kept
+
+You choose, in **Settings**:
+
+- **Windows Registry** (default), for your Windows user. Device history, if turned on, is one file in `%APPDATA%\DOrlosMultiNetScanner`.
+- **One file beside the app:** `DOrlos_NetScan_Settings.json`. It's portable: copy the app folder and your settings come along. Device history, if on, is `DOrlos_NetScan_Device_History.json` in the same folder.
+
+Switching between the two carries SNMP user names over but never passwords. A downloaded MAC database is one more file, `DOrlos_MAC_Database_<date>.db`, and the app asks before it creates it. Files are matched by the start of their name, and the newest one is used.
+
+If a file the app made goes missing, it says which one and lets you browse for it or carry on with blank settings (or the built-in database):
+
+<img src="docs/images/missing-file.png" alt="A file is missing: browse for the file, or continue with blank settings" width="480">
+
 ## The MAC database
 
 The maker of every device comes from a database **built into the app**, so no internet is needed. It merges the three big public sources into one:
@@ -154,7 +183,9 @@ Each block also carries a **device type** where the maker tells you (Hikvision �
 - **59,678 blocks in 700 KB.** It's Brotli-compressed and indexed with three hash tables (24-, 28- and 36-bit prefixes), and the longest match wins.
 - **Loads in about 80 ms. A lookup takes about 0.2 microseconds.** A SHA-256 of the database is shown in Lookup and About.
 - **MAC lookup** page: paste any number of MACs in any format, or search by maker name.
-- **Update from the internet** downloads the latest lists and rebuilds the database for your user, with no app update needed. **Use the built-in copy** switches back.
+- **Update from the internet** downloads the latest lists and rebuilds the database, with no app update needed. It asks first, because the result is one more file to keep with the app. **Use the built-in copy** switches back.
+
+The MAC database and the SNMP device database live in **[D.Orlo's Network Engine](https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine)**, an open-source library shared with my other network apps.
 
 
 ## How it compares
@@ -166,6 +197,7 @@ The same /24 home network (18 devices: router, printer, PC, laptops, phones, Rok
 | Time (default settings) | **12–14 s** (Fast profile: 7 s) | 74 s | 31 s (97 s with every fetcher on) |
 | Devices found | **18 of 18** | 17 of 18 | 18 of 18 |
 | Device **type** for each device | **17 of 18, with confidence and reason** | No | No |
+| PDF report you can design | **Yes: charts, logo, address map** | No | No |
 | Maker shown | **13 of 13 real MACs** (the other 5 flagged as phones' private addresses) | 6 of 17 | 13 of 18 |
 | MAC database | **59,678 blocks, 3 sources merged, offline, updatable in-app** | Built in | Built in |
 | Several subnets in one scan | **Yes, scanned side by side** | Yes (a list of ranges) | One range per scan (or an IP list file) |
@@ -184,7 +216,7 @@ Timings will vary with your network.
 
 ## Privacy
 
-Nothing leaves your PC. There's no telemetry and no account. The internet is only used if you press **Update from the internet** on the MAC lookup page (or run `--update-mac-db`). Settings and device history are kept in `%APPDATA%\DOrlosMultiNetScanner`.
+Nothing leaves your PC. There's no telemetry and no account. The internet is only used if you press **Update from the internet** on the MAC lookup page (or run `--update-mac-db`). Settings are kept in the registry or one file beside the app (see [Where settings are kept](#where-settings-are-kept)), and nothing about your network is stored unless you turn device history on.
 
 Only scan networks you own or have permission to scan.
 
@@ -204,15 +236,17 @@ It needs admin rights on the target PC and Windows file sharing reachable (port 
 
 ## Building from source
 
-You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) (or Visual Studio 2026 with the .NET desktop workload).
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) (or Visual Studio 2026 with the .NET desktop workload). The scanner builds against [D.Orlo's Network Engine](https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine), so clone both into the same folder:
 
 ```powershell
+git clone https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine.git
 git clone https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner.git
 cd DOrlos-Multi-Net-Scanner
 dotnet build src/App
 dotnet run --project src/App
 .\publish.ps1                                    # the single-file release .exe and .zip
-dotnet run --project tools/OuiBuilder            # rebuild the built-in MAC database from the latest sources
+dotnet run --project ../DOrlos-Network-Engine/tools/OuiBuilder         # rebuild the built-in MAC database
+dotnet run --project ../DOrlos-Network-Engine/tools/ReferenceBuilder   # rebuild the SNMP device database
 ```
 
 ## Help and support

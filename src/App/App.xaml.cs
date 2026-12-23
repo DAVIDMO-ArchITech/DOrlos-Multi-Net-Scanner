@@ -10,6 +10,10 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        Services.SettingsStore.RenameOldFiles();
+        // "Download updated companion database" keeps its file here; the newest one is used.
+        OuiDatabase.UserDbPath = Services.SettingsStore.CompanionMacDb;
+        _ = Services.ReportDesigns.Current; // PDF exports use the design picked in the report designer
         // Command-line mode: scan, write a file, exit (no window).
         if (Services.Cli.IsCliRequest(e.Args))
         {
@@ -19,7 +23,14 @@ public partial class App : Application
             return;
         }
         DispatcherUnhandledException += OnUnhandledException;
+        // A file the app made earlier is gone: ask before starting over. Keep the app alive while those questions show.
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        ApplyTheme("System");
+        Services.MissingFiles.CheckSettings();
         ApplyTheme(Services.AppSettings.Current.Theme);
+        Services.MissingFiles.CheckOthers(Services.AppSettings.Current.TrackNewDevices);
+        OuiDatabase.UserDbPath = Services.SettingsStore.CompanionMacDb;
+        ShutdownMode = ShutdownMode.OnLastWindowClose;
         base.OnStartup(e);
         new MainWindow().Show();
     }

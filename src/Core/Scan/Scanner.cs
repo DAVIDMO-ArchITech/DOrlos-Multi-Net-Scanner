@@ -13,6 +13,56 @@ public sealed record ScanProgress(long Done, long Total, int Alive, int ActiveAg
 public sealed record ScanSummary(long Scanned, int Alive, TimeSpan Elapsed, bool Cancelled);
 
 /// <summary>
+/// Network-safety limits shared by every scan running at the same time (several scan plans), so two plans together
+/// never put more pings, ARP requests or sockets in the air than one scan would.
+/// </summary>
+public sealed class ScanLimits(int pings, int arps, int sockets)
+{
+    public SemaphoreSlim PingGate { get; } = new(Math.Clamp(pings, 1, 1024));
+    public SemaphoreSlim ArpGate { get; } = new(Math.Clamp(arps, 1, 1024));
+    public SemaphoreSlim Sockets { get; } = new(Math.Clamp(sockets, 256, 3000));
+    internal int SocketCount = Math.Clamp(sockets, 256, 3000);
+}
+
+/// <summary>
+/// One set of limits for every scan running in this app at the same time (one per tab). The first scan to start
+/// sets the ping and ARP limits; each scan that joins adds its share of sockets, up to the 3,000 cap.
+/// </summary>
+public static class SharedScanLimits
+{
+    private static readonly Lock Gate = new();
+    private static ScanLimits? _current;
+    private static int _users;
+
+    public static ScanLimits Acquire(ScanOptions o, long addresses)
+    {
+        int agents = (int)Math.Clamp(o.Agents, 1, Math.Max(1, Math.Min(4096, addresses)));
+        lock (Gate)
+        {
+            if (_current == null)
+            {
+                _current = new ScanLimits(o.MaxPingsInFlight, o.MaxArpInFlight, agents * 8);
+                PortScanner.GlobalSockets = _current.Sockets;
+            }
+            else
+            {
+                int more = Math.Min(agents * 8, 3000 - _current.SocketCount);
+                if (more > 0) { _current.Sockets.Release(more); _current.SocketCount += more; }
+            }
+            _users++;
+            ThreadPool.GetMinThreads(out int minWorker, out int minIo);
+            ThreadPool.SetMinThreads(Math.Min(minWorker + agents + 16, 1024), minIo); // ARP lookups block a thread each
+            return _current;
+        }
+    }
+
+    public static void Release()
+    {
+        lock (Gate) { if (--_users <= 0) { _users = 0; _current = null; } }
+    }
+}
+
+/// <summary>
 /// The scan engine. A pool of agents (parallel workers) pulls addresses from a queue that deals addresses
 /// round-robin from every target, so several subnets are scanned at the same time. For each address:
 ///   1. discovery: ping + ARP + a few TCP ports, all at once (a device only has to answer one of them)
@@ -32,7 +82,9 @@ public sealed class Scanner
     private long _done;
     private int _alive, _active;
 
-    public async Task<ScanSummary> RunAsync(ParsedTargets targets, ScanOptions o, CancellationToken ct)
+    /// <param name="source">The adapter to scan from (null or automatic = Windows picks by route).</param>
+    /// <param name="limits">Limits shared with other scans running at the same time; null = this scan's own.</param>
+    public async Task<ScanSummary> RunAsync(ParsedTargets targets, ScanOptions o, CancellationToken ct, ScanSource? source = null, ScanLimits? limits = null)
     {
         var sw = Stopwatch.StartNew();
         _done = 0; _alive = 0; _active = 0;
@@ -40,19 +92,49 @@ public sealed class Scanner
         long total = ranges.Sum(r => r.Count);
 
         int agents = (int)Math.Clamp(o.Agents, 1, Math.Max(1, Math.Min(4096, total)));
-        ThreadPool.GetMinThreads(out int minWorker, out int minIo);
-        ThreadPool.SetMinThreads(Math.Max(minWorker, Math.Min(agents + 16, 1024)), minIo); // ARP lookups block a thread each
-        PortScanner.GlobalSockets = new SemaphoreSlim(Math.Clamp(agents * 8, 256, 3000));
-
-        var ctx = new Context(o, LocalNetworks.Get(), Arp.ReadCache(), targets)
+        if (limits == null)
         {
-            PingGate = new SemaphoreSlim(Math.Clamp(o.MaxPingsInFlight, 1, 1024)),
-            ArpGate = new SemaphoreSlim(Math.Clamp(o.MaxArpInFlight, 1, 1024)),
+            ThreadPool.GetMinThreads(out int minWorker, out int minIo);
+            ThreadPool.SetMinThreads(Math.Max(minWorker, Math.Min(agents + 16, 1024)), minIo); // ARP lookups block a thread each
+            limits = new ScanLimits(o.MaxPingsInFlight, o.MaxArpInFlight, agents * 8);
+            PortScanner.GlobalSockets = limits.Sockets;
+        }
+
+        // Windows' own knowledge, gathered while the scan runs: names in the DNS cache, IPv6 neighbors after an all-nodes ping.
+        var dnsCacheTask = o.ResolveDns ? WindowsNetInfo.DnsCacheByAddressAsync(ct) : Task.FromResult(new Dictionary<uint, string>());
+        var ipv6Task = o.UseArp ? WindowsNetInfo.PingAllIPv6NodesAsync(ct) : Task.FromResult(new List<NeighborEntry>());
+        var ctx = new Context(o, LocalNetworks.Get(), Arp.ReadCache(), targets, source ?? ScanSource.Automatic)
+        {
+            DnsCache = dnsCacheTask,
+            PingGate = limits.PingGate,
+            ArpGate = limits.ArpGate,
         };
         using var web = o.WebDetect ? new WebProbe(Math.Max(1500, o.ProbeTimeoutMs)) : null;
+        using var discovery = o.DeviceDiscovery ? new DiscoveryListener() : null;
+        discovery?.Start(ctx.Locals.Where(l => !l.IsVirtual));
+        using var probeHttp = o.DeviceDiscovery ? OpenInfo.NewHttp(o.ProbeTimeoutMs) : null;
+        ctx.Discovery = discovery; ctx.ProbeHttp = probeHttp;
         using var ssdp = o.Upnp ? new Ssdp() : null;
         ssdp?.Start(ctx.Locals.Where(l => !l.IsVirtual));
         ctx.Web = web; ctx.Ssdp = ssdp;
+
+        // Listen on the adapter (pktmon, one admin prompt) for ARP, LLDP and CDP while the scan runs.
+        var heardArp = new System.Collections.Concurrent.ConcurrentDictionary<uint, ulong>();
+        var heardNeighbors = new System.Collections.Concurrent.ConcurrentDictionary<ulong, NeighborAnnouncement>();
+        var alerts = new System.Collections.Concurrent.ConcurrentDictionary<uint, ArpAlert>();
+        var arpWatch = new ArpWatch(ctx.Gateways, ctx.ArpCache);
+        await using var listener = o.ListenDuringScan && PktMonListener.IsAvailable ? new PktMonListener() : null;
+        if (listener != null)
+        {
+            listener.ArpHeard += a =>
+            {
+                if (a.SenderIp != 0 && MacAddress.IsUsable(a.SenderMac)) heardArp.TryAdd(a.SenderIp, a.SenderMac);
+                if (arpWatch.Observe(a) is { } alert) { alerts.TryAdd(alert.Ip, alert); Status?.Invoke("⚠ " + alert.Text); }
+            };
+            listener.NeighborHeard += n => heardNeighbors[n.SourceMac] = n;
+            listener.Status += m => Status?.Invoke(m);
+            if (!listener.Start()) Status?.Invoke("Scanning without listening.");
+        }
 
         var queue = Channel.CreateBounded<uint>(new BoundedChannelOptions(agents * 4) { SingleWriter = true });
         var producer = Task.Run(async () =>
@@ -83,7 +165,7 @@ public sealed class Scanner
                 try
                 {
                     var h = await ScanHostAsync(ip, ctx, ct);
-                    if (h.IsAlive) Interlocked.Increment(ref _alive);
+                    if (h.IsAlive) { Interlocked.Increment(ref _alive); ctx.Alive.Add(h); }
                     HostCompleted?.Invoke(h);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -106,7 +188,110 @@ public sealed class Scanner
         timer.Dispose();
         await reporter;
         Report(total, sw);
+        if (listener is { IsRunning: true })
+        {
+            Status?.Invoke("Collecting what was heard on the wire…");
+            await listener.StopAsync();
+            if (!cancelled) AttachHeard(ctx, heardArp, heardNeighbors, alerts);
+        }
+        if (!cancelled) CheckGatewayMacs(ctx);
+        if (!cancelled) AttachIpv6(ctx, await ipv6Task);
+        if (!cancelled && o.SwitchPorts) await LocateAsync(ctx, ct);
         return new ScanSummary(Interlocked.Read(ref _done), _alive, sw.Elapsed, cancelled);
+    }
+
+    /// <summary>Raised when hosts already reported get new facts (their switch port), so views can refresh.</summary>
+    public event Action<IReadOnlyList<HostResult>>? HostsUpdated;
+    /// <summary>Plain-language status for after-scan steps.</summary>
+    public event Action<string>? Status;
+
+    /// <summary>Gives each device the IPv6 addresses Windows has seen for its MAC.</summary>
+    private void AttachIpv6(Context c, List<NeighborEntry> v6)
+    {
+        if (v6.Count == 0) return;
+        var byMac = v6.GroupBy(n => n.Mac!.Value).ToDictionary(g => g.Key, g => g.Select(n => n.Address.ToString()).Distinct().ToList());
+        var updated = new List<HostResult>();
+        foreach (var h in c.Alive)
+            if (h.MacValue is ulong m && byMac.TryGetValue(m, out var addrs)) { h.Ipv6 = addrs; updated.Add(h); }
+        if (updated.Count > 0) HostsUpdated?.Invoke(updated);
+    }
+
+    /// <summary>Fills in MACs from ARP heard on the wire, and adds what LLDP/CDP announcements said about each device.</summary>
+    private void AttachHeard(Context c, IDictionary<uint, ulong> arp, IDictionary<ulong, NeighborAnnouncement> neighbors, IDictionary<uint, ArpAlert> alerts)
+    {
+        var updated = new HashSet<HostResult>();
+        foreach (var h in c.Alive)
+        {
+            if (alerts.TryGetValue(h.IpValue, out var alert)) { h.IpConflict = alert.Text; updated.Add(h); }
+            if (arp.TryGetValue(h.IpValue, out var mac))
+            {
+                if (h.MacValue == null) { h.MacValue = mac; h.MacSource = "Heard (ARP)"; Identify(h); updated.Add(h); }
+                if (!h.FoundBy.Contains("Heard")) { h.FoundBy.Add("Heard"); updated.Add(h); }
+            }
+            var n = (h.MacValue is ulong m && neighbors.TryGetValue(m, out var byMac) ? byMac : null)
+                ?? neighbors.Values.FirstOrDefault(x => x.ManagementAddresses.Any(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && IpUtil.TryParse(a.ToString(), out var ip) && ip == h.IpValue));
+            if (n != null && !h.Discovery.Any(d => d.Source == n.Protocol))
+            {
+                h.Discovery.Add(new DiscoveryInfo(n.Protocol, n.DeviceName, n.Platform, n.Manufacturer, n.Software, n.Serial,
+                    NeighborKind(n.Capabilities), n.PortId is { Length: > 0 } port ? $"announced from port {port}" + (n.Vlan is int v ? $", VLAN {v}" : "") : null));
+                Identify(h);
+                updated.Add(h);
+            }
+        }
+        int extra = arp.Keys.Count(ip => c.InTargets(ip) && !c.Alive.Any(h => h.IpValue == ip));
+        Status?.Invoke($"Heard {arp.Count} address(es) and {neighbors.Count} LLDP/CDP announcement(s)" + (extra > 0 ? $"; {extra} heard device(s) didn't answer the scan." : "."));
+        if (updated.Count > 0) HostsUpdated?.Invoke(updated.ToList());
+    }
+
+    /// <summary>Flags a router whose MAC changed while the scan ran: a failover, or something answering as the router.</summary>
+    private void CheckGatewayMacs(Context c)
+    {
+        var now = Arp.ReadCache();
+        var updated = new List<HostResult>();
+        foreach (var gw in c.Gateways)
+        {
+            if (!c.ArpCache.TryGetValue(gw, out var before) || !now.TryGetValue(gw, out var after) || before == after || !MacAddress.IsUsable(after)) continue;
+            var text = new ArpAlert(ArpAlertKind.GatewayClaimed, gw, before, after, DateTime.Now).Text;
+            Status?.Invoke("⚠ " + text);
+            foreach (var h in c.Alive.Where(h => h.IpValue == gw && h.IpConflict == null)) { h.IpConflict = text; updated.Add(h); }
+        }
+        if (updated.Count > 0) HostsUpdated?.Invoke(updated);
+    }
+
+    private static string? NeighborKind(IReadOnlyList<string> caps) =>
+        caps.Any(x => x.Contains("phone", StringComparison.OrdinalIgnoreCase)) ? "phone"
+        : caps.Any(x => x.Contains("router", StringComparison.OrdinalIgnoreCase)) ? "router"
+        : caps.Any(x => x.Contains("bridge", StringComparison.OrdinalIgnoreCase) || x.Contains("switch", StringComparison.OrdinalIgnoreCase) || x.Contains("access point", StringComparison.OrdinalIgnoreCase) || x.Contains("wlan", StringComparison.OrdinalIgnoreCase)) ? "network"
+        : null;
+
+    private static readonly HashSet<DeviceType> MaybeSwitch = [DeviceType.NetworkEquipment, DeviceType.Router, DeviceType.Firewall, DeviceType.Unknown];
+
+    /// <summary>Reads the MAC tables of every switch that answered SNMP and puts each device on its switch port.</summary>
+    private async Task LocateAsync(Context c, CancellationToken ct)
+    {
+        var switches = c.Alive.Where(h => h.SnmpCredential != null && MaybeSwitch.Contains(h.DeviceType)).ToList();
+        if (switches.Count == 0) return;
+        Status?.Invoke($"Reading the MAC tables of {switches.Count} possible switch(es)…");
+        using var gate = new SemaphoreSlim(8);
+        var tables = await Task.WhenAll(switches.Select(async s =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                return await SwitchTables.ReadAsync(s.IpValue, s.SnmpCredential!, string.IsNullOrEmpty(s.Name) ? s.Ip : s.Name,
+                    Math.Max(1500, c.O.ProbeTimeoutMs), ct, DeviceDatabase.Enterprise(s.Snmp?.ObjectId));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { Debug.WriteLine($"{s.Ip} switch table: {ex.Message}"); return null; }
+            finally { gate.Release(); }
+        }));
+        var found = tables.OfType<SwitchTable>().ToList();
+        if (found.Count == 0) { Status?.Invoke("No switch shared its MAC table over SNMP, so switch ports aren't shown."); return; }
+        var where = SwitchTables.Locate(found);
+        var updated = new List<HostResult>();
+        foreach (var h in c.Alive)
+            if (h.MacValue is ulong mac && where.TryGetValue(mac, out var loc) && loc.SwitchIp != h.IpValue) { h.Location = loc; updated.Add(h); }
+        Status?.Invoke($"Switch ports: {updated.Count} device(s) placed using {found.Count} switch table(s).");
+        if (updated.Count > 0) HostsUpdated?.Invoke(updated);
     }
 
     private void Report(long total, Stopwatch sw)
@@ -135,19 +320,31 @@ public sealed class Scanner
 
     // ── One host ──────────────────────────────────────────────────────────────
 
-    private sealed class Context(ScanOptions o, List<LocalNetwork> locals, Dictionary<uint, ulong> arpCache, ParsedTargets targets)
+    private sealed class Context(ScanOptions o, List<LocalNetwork> locals, Dictionary<uint, ulong> arpCache, ParsedTargets targets, ScanSource source)
     {
         public readonly ScanOptions O = o;
         public readonly List<LocalNetwork> Locals = locals;
+        public readonly ScanSource Source = source;
+        /// <summary>The directly attached network this address is on, as seen from the plan's adapter (any adapter when automatic).</summary>
+        public LocalNetwork? LocalFor(uint ip) =>
+            Source.IsAutomatic ? Locals.FirstOrDefault(n => n.Contains(ip)) : Source.Networks.FirstOrDefault(n => n.Contains(ip));
         public readonly HashSet<uint> LocalIps = locals.Select(l => l.Address).ToHashSet();
         public readonly HashSet<uint> Gateways = locals.Where(l => l.Gateway != 0).Select(l => l.Gateway).ToHashSet();
         public readonly Dictionary<uint, ulong> ArpCache = arpCache;
         public readonly List<int> Ports = PortScanner.ParsePorts(o.Ports, out _);
         public readonly List<int> DiscoveryPorts = PortScanner.ParsePorts(o.TcpDiscoveryPorts, out _);
+        public readonly List<SnmpCredential> SnmpCredentials = o.SnmpCredentials();
+        /// <summary>The SNMP credential that worked last: most networks use one, so it's tried first.</summary>
+        public volatile SnmpCredential? LastSnmp;
+        public readonly System.Collections.Concurrent.ConcurrentBag<HostResult> Alive = [];
+        public DiscoveryListener? Discovery;
+        public HttpClient? ProbeHttp;
+        public Task<Dictionary<uint, string>> DnsCache = Task.FromResult(new Dictionary<uint, string>());
         public WebProbe? Web;
         public SemaphoreSlim PingGate = new(96), ArpGate = new(96);
         public Ssdp? Ssdp;
         private readonly List<TargetSpec> _specs = targets.Specs;
+        public bool InTargets(uint ip) => _specs.Any(s => s.Ranges.Any(r => r.Contains(ip)));
         public string LabelFor(uint ip)
         {
             foreach (var s in _specs) if (s.Ranges.Any(r => r.Contains(ip))) return s.Label;
@@ -171,14 +368,15 @@ public sealed class Scanner
         var sw = Stopwatch.StartNew();
         var o = c.O;
         var h = new HostResult { IpValue = ip, Subnet = c.LabelFor(ip), ScannedAt = DateTime.Now, Status = HostStatus.Dead };
-        var local = c.Locals.FirstOrDefault(n => n.Contains(ip));
+        var local = c.LocalFor(ip);
+        uint src = c.Source.AddressFor(ip);
         h.IsThisPc = c.LocalIps.Contains(ip);
         h.IsGateway = c.Gateways.Contains(ip);
 
         // 1) Discovery: all methods at once
-        var pingTask = o.PingCount > 0 ? Gated(c.PingGate, () => Pinger.PingAsync(ip, o.PingCount, o.PingTimeoutMs, ct), ct) : Task.FromResult(new PingResult(0, 0, null, null, null, null));
+        var pingTask = o.PingCount > 0 ? Gated(c.PingGate, () => Pinger.PingAsync(ip, o.PingCount, o.PingTimeoutMs, ct, src), ct) : Task.FromResult(new PingResult(0, 0, null, null, null, null));
         var tcpTask = o.UseTcpDiscovery && c.DiscoveryPorts.Count > 0
-            ? PortScanner.ScanAsync(ip, c.DiscoveryPorts, Math.Min(o.PortTimeoutMs, 900), c.DiscoveryPorts.Count, ct)
+            ? PortScanner.ScanAsync(ip, c.DiscoveryPorts, Math.Min(o.PortTimeoutMs, 900), c.DiscoveryPorts.Count, ct, src)
             : Task.FromResult((new List<int>(), new List<int>(), new List<int>()));
         await pingTask;
 
@@ -190,7 +388,7 @@ public sealed class Scanner
             var (state, nmac) = Arp.GetNeighbor(ip, local.InterfaceIndex);
             if (state is Arp.NeighborState.Reachable or Arp.NeighborState.Permanent && nmac != null) arpMac = nmac;
             else if (state is Arp.NeighborState.Stale or Arp.NeighborState.Probe or Arp.NeighborState.Delay or Arp.NeighborState.Missing || o.PingCount == 0)
-                arpMac = await Gated(c.ArpGate, () => Arp.ResolveAsync(ip, ct), ct);
+                arpMac = await Gated(c.ArpGate, () => Arp.ResolveAsync(ip, ct, local.Address), ct);
         }
         await tcpTask;
 
@@ -217,13 +415,14 @@ public sealed class Scanner
         else if (local != null && c.ArpCache.TryGetValue(ip, out var cached)) { h.MacValue = cached; h.MacSource = "ARP cache"; }
 
         // 2) Identification: all at once
+        var scanList = o.DeviceDiscovery ? c.Ports.Union(DeviceProbes.Ports) : c.Ports;
         var portsTask = o.ScanPorts && c.Ports.Count > 0
-            ? PortScanner.ScanAsync(ip, c.Ports.Except(tcpOpen).Except(tcpClosed).ToList(), o.PortTimeoutMs, o.PortParallelPerHost, ct)
+            ? PortScanner.ScanAsync(ip, scanList.Except(tcpOpen).Except(tcpClosed).ToList(), o.PortTimeoutMs, o.PortParallelPerHost, ct, src)
             : Task.FromResult((new List<int>(), new List<int>(), new List<int>()));
         var dnsTask = o.ResolveDns ? ReverseDnsAsync(ip, o.DnsTimeoutMs, ct) : Task.FromResult<string?>(null);
         var nbTask = o.NetBios ? NetBios.QueryAsync(ip, o.ProbeTimeoutMs, ct) : Task.FromResult<NetBiosInfo?>(null);
         var mdnsTask = o.Mdns ? Mdns.ReverseLookupAsync(ip, o.ProbeTimeoutMs, ct) : Task.FromResult<string?>(null);
-        var snmpTask = o.Snmp ? Snmp.GetSystemAsync(ip, o.SnmpCommunity, o.ProbeTimeoutMs, ct) : Task.FromResult<SnmpInfo?>(null);
+        var snmpTask = o.Snmp && c.SnmpCredentials.Count > 0 ? Snmp.GetSystemAsync(ip, c.SnmpCredentials, o.ProbeTimeoutMs, ct, c.LastSnmp) : Task.FromResult<(SnmpInfo, SnmpCredential)?>(null);
         var ssdpTask = c.Ssdp?.UnicastSearchAsync(ip, o.ProbeTimeoutMs, ct) ?? Task.CompletedTask;
         await Task.WhenAll(portsTask, dnsTask, nbTask, mdnsTask, snmpTask, ssdpTask);
 
@@ -235,7 +434,7 @@ public sealed class Scanner
         var retry = responsive && filtered.Count <= 64 ? filtered : filtered.Where(RetryPorts.Contains).ToList();
         if (retry.Count > 0 && (responsive || h.FoundBy.Contains("Ping")))
         {
-            var (open2, _, _) = await PortScanner.ScanAsync(ip, retry, Math.Max(o.PortTimeoutMs, 1000), 4, ct);
+            var (open2, _, _) = await PortScanner.ScanAsync(ip, retry, Math.Max(o.PortTimeoutMs, 1000), 4, ct, src);
             open = open.Concat(open2).ToList();
             filtered = filtered.Except(open2).ToList();
         }
@@ -246,16 +445,28 @@ public sealed class Scanner
         h.OpenPorts.Sort();
 
         h.DnsName = dnsTask.Result;
+        if (h.DnsName == null && !h.IsThisPc && (await c.DnsCache).TryGetValue(ip, out var cachedName)) { h.DnsName = cachedName; h.DnsSource = "DNS cache"; }
         if (nbTask.Result is { } nb)
         {
             h.NetBiosName = nb.ComputerName; h.Workgroup = nb.Workgroup; h.LoggedOnUser = nb.User;
             if (h.MacValue == null && nb.Mac is ulong nbMac) { h.MacValue = nbMac; h.MacSource = "NetBIOS"; }
         }
         h.MdnsName = mdnsTask.Result;
-        h.Snmp = snmpTask.Result;
+        if (snmpTask.Result is var (snmpInfo, snmpCred))
+        {
+            h.Snmp = snmpInfo; h.SnmpCredential = snmpCred; h.SnmpAccess = snmpCred.Describe();
+            c.LastSnmp = snmpCred;
+        }
+        h.SnmpIdentity = DeviceDatabase.Shared.Identify(h.Snmp?.ObjectId, h.Snmp?.Description);
 
         // 3) Services that need open ports
         var more = new List<Task>();
+        // Printers and copiers of every brand: model, serial, page count and supply levels from the standard Printer MIB.
+        if (h.SnmpCredential is { } pc && (h.SnmpIdentity?.Type == DeviceType.Printer || h.OpenPorts.Contains(9100) || h.OpenPorts.Contains(631)))
+            more.Add(PrinterMib.ReadAsync(ip, pc, Math.Max(1500, o.ProbeTimeoutMs), ct).ContinueWith(t =>
+            {
+                if (t.IsCompletedSuccessfully) h.Printer = t.Result;
+            }, TaskScheduler.Default));
         if (c.Web != null)
         {
             var webPorts = h.OpenPorts.Where(p => HttpPorts.Contains(p)).Take(2).Select(p => (p, false))
@@ -283,6 +494,15 @@ public sealed class Scanner
             {
                 if (t.IsCompletedSuccessfully) h.Shares = t.Result;
             }, TaskScheduler.Default));
+        if (c.ProbeHttp != null && !h.IsThisPc)
+        {
+            c.Discovery?.AskDirect(ip);
+            more.Add(DeviceProbes.ProbeAsync(ip, h.OpenPorts, c.ProbeHttp, o.ProbeTimeoutMs, ct).ContinueWith(t =>
+            {
+                // Identity only: a UPS's battery and power state are live readings, which belong in IT.Show, not a scan.
+                if (t.IsCompletedSuccessfully) lock (h.Discovery) h.Discovery.AddRange(t.Result.Select(d => d.Source == "NUT" ? d with { Detail = null } : d));
+            }, TaskScheduler.Default));
+        }
         if (c.Ssdp != null)
             more.Add(c.Ssdp.DescribeAsync(ip, ct).ContinueWith(t =>
             {
@@ -299,8 +519,30 @@ public sealed class Scanner
                 try { h.Workgroup = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().DomainName is { Length: > 0 } dn ? dn : null; } catch { }
         }
 
+        // What the device announced through network-wide discovery while we were busy with it.
+        if (c.Discovery != null)
+            foreach (var d in c.Discovery.For(ip))
+                if (!h.Discovery.Any(x => x.Source == d.Source)) h.Discovery.Add(d);
+
         // 4) Vendor + device type
         Identify(h);
+
+        // 5) Smart second pass: now that we have an idea what this is, try the ports that kind of device usually has.
+        if (o.SmartSecondPass && o.ScanPorts && h.IsAlive && !h.IsThisPc)
+        {
+            var likely = DeviceDatabase.Shared.LikelyPorts(h.SnmpIdentity?.FamilyId, h.DeviceType)
+                .Where(p => !c.Ports.Contains(p) && !c.DiscoveryPorts.Contains(p)).Take(24).ToList();
+            if (likely.Count > 0)
+            {
+                var (open2, _, _) = await PortScanner.ScanAsync(ip, likely, o.PortTimeoutMs, o.PortParallelPerHost, ct, src);
+                if (open2.Count > 0)
+                {
+                    h.SecondPassPorts = open2.Order().ToList();
+                    h.OpenPorts = h.OpenPorts.Concat(open2).Distinct().Order().ToList();
+                    Identify(h);
+                }
+            }
+        }
         h.ScanMs = (int)sw.ElapsedMilliseconds;
         return h;
     }
