@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.90 (2026-12-23)
+
+- The report designer closes once the PDF is created, and the PDF opens. If saving fails, it stays open so nothing is lost.
+
 ## 1.8.89 (2026-12-23)
 
 **Fixes and changes from testing**

@@ -453,12 +453,24 @@ public sealed class ReportDesigner : Window
     {
         var save = new SaveFileDialog { Filter = "PDF report (*.pdf)|*.pdf", FileName = SafeName($"{_scanTitle} report") + ".pdf" };
         if (save.ShowDialog(this) != true) return;
-        try
+        SaveAndClose(save.FileName, openAfter: true);
+    }
+
+    /// <summary>Writes the PDF; when it's saved, the designer closes (its job is done) and the PDF opens.
+    /// On an error it stays open so nothing is lost.</summary>
+    internal bool SaveAndClose(string path, bool openAfter)
+    {
+        try { ScanReport.Write(path, _hosts, _scanTitle, _design); }
+        catch (Exception ex) { _status.Text = $"Couldn't save the PDF: {ex.Message}"; return false; }
+        Close();
+        if (!openAfter) return true;
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            ScanReport.Write(save.FileName, _hosts, _scanTitle, _design);
-            Process.Start(new ProcessStartInfo(save.FileName) { UseShellExecute = true });
+            MessageBox.Show(Owner, $"The PDF was saved to:\n{path}\n\nWindows couldn't open it ({ex.Message}). Is a PDF viewer installed?",
+                App.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _status.Text = $"Couldn't save the PDF: {ex.Message}"; }
+        return true;
     }
 
     // ── Small parts ──────────────────────────────────────────────────────────
