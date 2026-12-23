@@ -148,3 +148,76 @@ public static class InfoDialog
         w.ShowDialog();
     }
 }
+
+/// <summary>
+/// Asks which columns go into an Excel, CSV or other column export. The usual columns start ticked and the rest
+/// unticked; the choice is remembered for next time.
+/// </summary>
+public static class ColumnPicker
+{
+    public static List<string>? Ask(Window? owner, string verb, int deviceCount)
+    {
+        var settings = Services.AppSettings.Current;
+        var all = Exporter.ColumnNames;
+        var defaults = new HashSet<string>(Exporter.DefaultColumns);
+        var chosen = new HashSet<string>(settings.ExportColumns is { Count: > 0 } saved ? saved : Exporter.DefaultColumns);
+
+        var w = DialogUi.MakeWindow(owner, $"{verb}: choose columns", 640);
+        var root = new StackPanel { Margin = new Thickness(24) };
+        root.Children.Add(DialogUi.Text($"Which columns should go in? {deviceCount} device{(deviceCount == 1 ? "" : "s")}.", 14, true));
+        var hint = DialogUi.Text("Ticked: included. Columns marked “usual” are the ones ticked by default. Your choice is remembered next time.", 12);
+        hint.Margin = new Thickness(0, 4, 0, 10);
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        root.Children.Add(hint);
+
+        var boxes = new List<CheckBox>();
+        var grid = new UniformGrid3();
+        foreach (var name in all)
+        {
+            var label = new TextBlock();
+            label.Inlines.Add(new System.Windows.Documents.Run(name));
+            if (defaults.Contains(name))
+            {
+                var tag = new System.Windows.Documents.Run("  usual") { FontSize = 11 };
+                tag.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+                label.Inlines.Add(tag);
+            }
+            var cb = new CheckBox { Content = label, Tag = name, IsChecked = chosen.Contains(name), Margin = new Thickness(0, 0, 8, 2), MinHeight = 30 };
+            boxes.Add(cb);
+            grid.Children.Add(cb);
+        }
+        root.Children.Add(new ScrollViewer { Content = grid, MaxHeight = 500, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+
+        var ok = DialogUi.Primary(verb);
+        void Count() { int n = boxes.Count(b => b.IsChecked == true); ok.IsEnabled = n > 0; ok.Content = $"{verb} ({n} column{(n == 1 ? "" : "s")})"; }
+        foreach (var b in boxes) { b.Checked += (_, _) => Count(); b.Unchecked += (_, _) => Count(); }
+        Button Set(string text, Func<string, bool> tick)
+        {
+            var b = DialogUi.Secondary(text);
+            b.Margin = new Thickness(0, 0, 8, 0);
+            b.Click += (_, _) => { foreach (var x in boxes) x.IsChecked = tick((string)x.Tag); };
+            return b;
+        }
+        var quick = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+        quick.Children.Add(Set("Usual columns", defaults.Contains));
+        quick.Children.Add(Set("All", _ => true));
+        quick.Children.Add(Set("None", _ => false));
+        root.Children.Add(quick);
+
+        ok.Click += (_, _) => w.DialogResult = true;
+        root.Children.Add(DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)));
+        Count();
+        w.Content = root;
+        if (w.ShowDialog() != true) return null;
+        var picked = boxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag).ToList();
+        settings.ExportColumns = picked;
+        settings.Save();
+        return picked;
+    }
+
+    /// <summary>Lays the check boxes out three to a row.</summary>
+    private sealed class UniformGrid3 : System.Windows.Controls.Primitives.UniformGrid
+    {
+        public UniformGrid3() { Columns = 3; }
+    }
+}

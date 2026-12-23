@@ -46,6 +46,9 @@
                 <MenuItem Header="_Export results…" InputGestureText="Ctrl+E" Click="Export_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;"/></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="_PDF report…" InputGestureText="Ctrl+P" Click="Report_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xEA90;"/></MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="Open in E_xcel" InputGestureText="Ctrl+Shift+E" Click="OpenInExcel_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE9F9;"/></MenuItem.Icon>
                 </MenuItem>
@@ -69,10 +72,12 @@
                 <MenuItem Header="_Rename this scan plan…" Click="RenamePlan_Click"/>
                 <MenuItem Header="Close this scan pla_n" Click="ClosePlan_Click"/>
                 <Separator/>
-                <MenuItem Header="_Clear results" Click="Clear_Click"/>
+                <MenuItem Header="_Clear results" Click="Clear_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Icon}" Text="&#xE894;"/></MenuItem.Icon>
+                </MenuItem>
             </MenuItem>
             <MenuItem Header="_View">
-                <MenuItem x:Name="DetailsMenu" Header="_Details panel" IsCheckable="True" Click="DetailsMenu_Click"/>
+                <MenuItem x:Name="NavMenu" Header="_Menu on the left" IsCheckable="True" IsChecked="True" Click="NavMenu_Click"/>
                 <MenuItem Header="_Theme">
                     <MenuItem x:Name="ThemeSystem" Header="Match _Windows" IsCheckable="True" Click="Theme_Click" Tag="System"/>
                     <MenuItem x:Name="ThemeLight" Header="_Light" IsCheckable="True" Click="Theme_Click" Tag="Light"/>
@@ -94,98 +99,18 @@
             </MenuItem>
         </Menu>
 
-        <!-- One tab per scan plan, with the "Add a scan plan" tab tucked partly under the last one -->
-        <StackPanel Orientation="Horizontal" Margin="16,4,0,0" VerticalAlignment="Bottom">
-            <ItemsControl ItemsSource="{Binding Tabs}" Panel.ZIndex="1">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border x:Name="Tab" CornerRadius="8,8,0,0" BorderThickness="1,1,1,0" Margin="0,0,2,0" MinWidth="120" Cursor="Hand"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                MouseLeftButtonUp="Tab_Click" ToolTip="{Binding Status}">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="3"/>
-                                </Grid.RowDefinitions>
-                                <DockPanel Margin="12,5,6,4">
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Padding="4,2" Margin="6,0,0,0" Click="CloseTab_Click"
-                                            ToolTip="Close this scan plan" Visibility="{Binding CanClose, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="9"/>
-                                    </Button>
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"
-                                               Foreground="{StaticResource AccentBrush}"/>
-                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170"/>
-                                    <TextBlock VerticalAlignment="Center" Margin="6,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                               Visibility="{Binding AliveCount, Converter={StaticResource NonZeroToVis}}">
-                                        <Run Text="{Binding AliveCount, Mode=OneWay}"/>
-                                    </TextBlock>
-                                </DockPanel>
-                                <!-- Scan progress: an animated colour sweep that fills as the plan scans -->
-                                <Border Grid.Row="1" Margin="6,0,6,0" CornerRadius="1.5" ClipToBounds="True"
-                                        Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
-                                        Background="{DynamicResource ControlStrongFillColorDisabledBrush}">
-                                    <Rectangle RenderTransformOrigin="0,0.5">
-                                        <Rectangle.RenderTransform>
-                                            <ScaleTransform ScaleX="{Binding Progress}"/>
-                                        </Rectangle.RenderTransform>
-                                        <Rectangle.Fill>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0.5,0" SpreadMethod="Reflect">
-                                                <LinearGradientBrush.RelativeTransform>
-                                                    <TranslateTransform/>
-                                                </LinearGradientBrush.RelativeTransform>
-                                                <GradientStop Color="#0E7490" Offset="0"/>
-                                                <GradientStop Color="#06B6D4" Offset="0.5"/>
-                                                <GradientStop Color="#A78BFA" Offset="1"/>
-                                            </LinearGradientBrush>
-                                        </Rectangle.Fill>
-                                        <Rectangle.Triggers>
-                                            <EventTrigger RoutedEvent="Loaded">
-                                                <BeginStoryboard>
-                                                    <Storyboard>
-                                                        <DoubleAnimation Storyboard.TargetProperty="(Shape.Fill).(Brush.RelativeTransform).(TranslateTransform.X)"
-                                                                         From="0" To="1" Duration="0:0:1.6" RepeatBehavior="Forever"/>
-                                                    </Storyboard>
-                                                </BeginStoryboard>
-                                            </EventTrigger>
-                                        </Rectangle.Triggers>
-                                    </Rectangle>
-                                </Border>
-                            </Grid>
-                        </Border>
-                        <DataTemplate.Triggers>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource LayerFillColorDefaultBrush}"/>
-                                <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsPaused}" Value="True">
-                                <Setter TargetName="Tab" Property="Opacity" Value="0.75"/>
-                            </DataTrigger>
-                        </DataTemplate.Triggers>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Border CornerRadius="8,8,0,0" BorderThickness="1,1,1,0" Margin="-14,7,0,0" Padding="24,4,14,3" Panel.ZIndex="0" Cursor="Hand"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource SubtleFillColorTertiaryBrush}"
-                    MouseLeftButtonUp="AddTab_Click" ToolTip="Add a scan plan with the first plan's networks and settings">
-                <StackPanel Orientation="Horizontal" Opacity="0.85">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="Add a scan plan" FontSize="12" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Border>
-        </StackPanel>
         </DockPanel>
 
         <!-- ═══ Body: navigation + page ═══ -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="200"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0">
+            <!-- The navigation slides closed when a scan starts; the arrow on the page's left edge brings it back. -->
+            <Grid x:Name="NavPane" Grid.Column="0" Width="200" ClipToBounds="True" HorizontalAlignment="Left">
+            <Grid Width="200" HorizontalAlignment="Left">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -236,11 +161,105 @@
                     </StackPanel>
                 </Border>
             </Grid>
+            </Grid>
 
-            <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
-                <ContentControl x:Name="PageHost" Focusable="False"/>
-            </Border>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <!-- One tab per scan plan, with the "Add a scan plan" tab tucked partly under the last one -->
+                <StackPanel x:Name="TabStrip" Orientation="Horizontal" Margin="14,6,0,0" VerticalAlignment="Bottom" HorizontalAlignment="Left">
+                    <ItemsControl ItemsSource="{Binding Tabs}" Panel.ZIndex="1">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="Tab" CornerRadius="8,8,0,0" BorderThickness="1,1,1,0" Margin="0,0,2,0" MinWidth="120" Cursor="Hand"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                        MouseLeftButtonUp="Tab_Click" ToolTip="{Binding Status}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="*"/>
+                                            <RowDefinition Height="3"/>
+                                        </Grid.RowDefinitions>
+                                        <DockPanel Margin="12,5,6,4">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Padding="4,2" Margin="6,0,0,0" Click="CloseTab_Click"
+                                                    ToolTip="Close this scan plan" Visibility="{Binding CanClose, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="9"/>
+                                            </Button>
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource AccentBrush}"/>
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170"/>
+                                            <TextBlock VerticalAlignment="Center" Margin="6,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Visibility="{Binding AliveCount, Converter={StaticResource NonZeroToVis}}">
+                                                <Run Text="{Binding AliveCount, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </DockPanel>
+                                        <!-- Scan progress: an animated colour sweep that fills as the plan scans -->
+                                        <Border Grid.Row="1" Margin="6,0,6,0" CornerRadius="1.5" ClipToBounds="True"
+                                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"
+                                                Background="{DynamicResource ControlStrongFillColorDisabledBrush}">
+                                            <Rectangle RenderTransformOrigin="0,0.5">
+                                                <Rectangle.RenderTransform>
+                                                    <ScaleTransform ScaleX="{Binding Progress}"/>
+                                                </Rectangle.RenderTransform>
+                                                <Rectangle.Fill>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0.5,0" SpreadMethod="Reflect">
+                                                        <LinearGradientBrush.RelativeTransform>
+                                                            <TranslateTransform/>
+                                                        </LinearGradientBrush.RelativeTransform>
+                                                        <GradientStop Color="#0E7490" Offset="0"/>
+                                                        <GradientStop Color="#06B6D4" Offset="0.5"/>
+                                                        <GradientStop Color="#A78BFA" Offset="1"/>
+                                                    </LinearGradientBrush>
+                                                </Rectangle.Fill>
+                                                <Rectangle.Triggers>
+                                                    <EventTrigger RoutedEvent="Loaded">
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetProperty="(Shape.Fill).(Brush.RelativeTransform).(TranslateTransform.X)"
+                                                                                 From="0" To="1" Duration="0:0:1.6" RepeatBehavior="Forever"/>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </EventTrigger>
+                                                </Rectangle.Triggers>
+                                            </Rectangle>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="Tab" Property="Background" Value="{DynamicResource LayerFillColorDefaultBrush}"/>
+                                        <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                        <Setter TargetName="Tab" Property="Opacity" Value="0.75"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border CornerRadius="8,8,0,0" BorderThickness="1,1,1,0" Margin="-14,7,0,0" Padding="24,4,14,3" Panel.ZIndex="0" Cursor="Hand"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                            MouseLeftButtonUp="AddTab_Click" ToolTip="Add a scan plan with the first plan's networks and settings">
+                        <StackPanel Orientation="Horizontal" Opacity="0.85">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Add a scan plan" FontSize="12" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Border Grid.Row="1" Background="{DynamicResource LayerFillColorDefaultBrush}"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+                    <ContentControl x:Name="PageHost" Focusable="False"/>
+                </Border>
+                <Button x:Name="NavToggle" Grid.Row="1" Style="{StaticResource EdgeToggleLeft}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Panel.ZIndex="5" Click="NavToggle_Click" ToolTip="Hide the menu">
+                    <TextBlock x:Name="NavToggleGlyph" Style="{StaticResource Icon}" Text="&#xE76B;" FontSize="12" FontWeight="Bold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+            </Grid>
         </Grid>
 
         <!-- ═══ Status bar ═══ -->

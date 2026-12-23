@@ -29,6 +29,8 @@ public sealed class AppSettings
     /// <summary>User comments, keyed by MAC address (or IP when the MAC is unknown).</summary>
     public Dictionary<string, string> Comments { get; set; } = new();
     public List<string> HiddenColumns { get; set; } = new() { "TTL", "Workgroup", "Subnet", "Found by", "Model", "OS", "Filtered" };
+    /// <summary>The columns picked for Excel, CSV and other column exports; null until the user picks (the defaults are used).</summary>
+    public List<string>? ExportColumns { get; set; }
     public bool ShowDead { get; set; }
     public bool TrackNewDevices { get; set; }
     /// <summary>Flash the taskbar and chime once when a scan finds new devices while the app is in the background.</summary>

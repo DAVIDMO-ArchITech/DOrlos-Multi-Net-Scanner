@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Beta 2 fixes and changes**
+
+- Fixed: the Live / New / Open ports / Web pages / Shared folders / All addresses buttons showed an error.
+- The menu on the left slides away when a scan starts, so the results get the room. The arrow on its edge (or **View → Menu on the left**) brings it back.
+- The details panel opens when you select a device and is hidden otherwise. Click a clear part of the window, or its arrow, to close it and deselect.
+- Scan plan tabs now sit on top of the scan page, where they're easier to see.
+- **Clear** button for the results, and a **PDF report** button (also **File → PDF report**, `Ctrl+P`).
+- Export and Open in Excel ask which columns to include. The usual ones start ticked, and your choice is remembered.
+- A device's own SNMP answer now names its maker: a Brother printer shows "Brother" rather than the maker of its network card, which is listed separately.
+- Icons on each piece in the report designer.
+
+**Since 1.0.1**
+
 - **PDF reports with a designer.** Three built-in designs or your own: add, remove and drag pieces, pick each chart's data and style (donut, bars, meters, table), add a logo, accent colour and paper size, and preview the PDF as you edit. Designs export and import as `.mnreport` files. Also a plain-text report.
 - **Exact models over SNMP** (v1, v2c and v3) from the shared device database: 695 product families from 297 makers. v3 passwords are stored encrypted (DPAPI) and never written to scan files or reports.
 - **Printers and copiers** through the Printer MIB: model, serial and supply levels.

@@ -59,7 +59,6 @@ public partial class MainWindow : Window
             if (e.PropertyName != nameof(ScanWorkspace.Current)) return;
             var page = _scanPage;
             page.ApplyColumnVisibility();
-            page.ShowDetails(Settings.ShowDetails);
             if (NavScan.IsChecked == true) PageHost.Content = page;
             else NavScan.IsChecked = true;
             UpdateTaskbar();
@@ -73,7 +72,6 @@ public partial class MainWindow : Window
 
         Width = Settings.WindowWidth; Height = Settings.WindowHeight;
         if (Settings.Maximized) WindowState = WindowState.Maximized;
-        DetailsMenu.IsChecked = Settings.ShowDetails;
         CheckTheme();
         UpdateDbInfo();
 
@@ -83,6 +81,8 @@ public partial class MainWindow : Window
         InputBindings.Add(new KeyBinding(new RelayCommand(() => _scanPage.Export()), Key.E, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(new RelayCommand(() => _scanPage.OpenInExcel()), Key.E, ModifierKeys.Control | ModifierKeys.Shift));
         InputBindings.Add(new KeyBinding(new RelayCommand(() => { NavLookup.IsChecked = true; }), Key.L, ModifierKeys.Control));
+        InputBindings.Add(new KeyBinding(new RelayCommand(() => { ShowScanPage(); _scanPage.Report(); }), Key.P, ModifierKeys.Control));
+        PreviewMouseLeftButtonDown += (_, e) => { if (PageHost.Content is ScanPage page) page.DeselectIfClear(e.OriginalSource as DependencyObject); };
 
         // A .mnscan file passed on the command line (e.g. double-clicked) opens straight away.
         var file = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(a => a.EndsWith(".mnscan", StringComparison.OrdinalIgnoreCase));
@@ -104,8 +104,12 @@ public partial class MainWindow : Window
     {
         switch (e.PropertyName)
         {
-            case nameof(ScanViewModel.Progress):
             case nameof(ScanViewModel.IsScanning):
+                // Starting a scan makes room for the results: the menu slides away until its arrow is pressed.
+                if (sender is ScanViewModel { IsScanning: true }) SetNav(false);
+                UpdateTaskbar();
+                break;
+            case nameof(ScanViewModel.Progress):
             case nameof(ScanViewModel.IsPaused):
                 UpdateTaskbar();
                 break;
@@ -176,8 +180,7 @@ public partial class MainWindow : Window
             Settings.LastFolder = System.IO.Path.GetDirectoryName(dlg.FileName) ?? "";
             App.ApplyTheme(Settings.Theme);
             CheckTheme();
-            DetailsMenu.IsChecked = Settings.ShowDetails;
-            foreach (var page in _pages.Values) { page.ApplyColumnVisibility(); page.ShowDetails(Settings.ShowDetails); }
+            foreach (var page in _pages.Values) page.ApplyColumnVisibility();
             _vm.Status = $"Opened the Settings PlanBook {System.IO.Path.GetFileName(dlg.FileName)}: {_ws.Tabs.Count} scan plan{(_ws.Tabs.Count == 1 ? "" : "s")}.";
         }
         catch (Exception ex) { MessageBox.Show(this, $"Couldn't open that Settings PlanBook:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -214,6 +217,7 @@ public partial class MainWindow : Window
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (PageHost == null || sender is not RadioButton { Tag: string tag }) return;
+        TabStrip.Visibility = tag == "scan" ? Visibility.Visible : Visibility.Collapsed;
         PageHost.Content = tag switch
         {
             "lookup" => _lookupPage ??= new LookupPage(this),
@@ -247,10 +251,29 @@ public partial class MainWindow : Window
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
     private void Clear_Click(object sender, RoutedEventArgs e) { if (_vm.IsIdle) { _vm.Clear(); _vm.Status = "Cleared."; } }
 
-    private void DetailsMenu_Click(object sender, RoutedEventArgs e)
+    private void Report_Click(object sender, RoutedEventArgs e) { ShowScanPage(); _scanPage.Report(); }
+
+    // ── Left menu: open until a scan starts, then hidden until its arrow is pressed ──
+
+    private bool _navOpen = true;
+    private const double NavWidth = 200;
+
+    private void NavToggle_Click(object sender, RoutedEventArgs e) => SetNav(!_navOpen);
+    private void NavMenu_Click(object sender, RoutedEventArgs e) => SetNav(NavMenu.IsChecked);
+
+    public void SetNav(bool open)
     {
-        Settings.ShowDetails = DetailsMenu.IsChecked;
-        foreach (var page in _pages.Values) page.ShowDetails(Settings.ShowDetails);
+        NavMenu.IsChecked = open;
+        if (open == _navOpen) return;
+        _navOpen = open;
+        // The arrow points the way the menu will move when clicked.
+        NavToggleGlyph.Text = open ? "\uE76B" : "\uE76C";
+        NavToggle.ToolTip = open ? "Hide the menu" : "Show the menu";
+        var anim = new System.Windows.Media.Animation.DoubleAnimation(open ? NavWidth : 0, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+        };
+        NavPane.BeginAnimation(WidthProperty, anim);
     }
 
     private void Theme_Click(object sender, RoutedEventArgs e)

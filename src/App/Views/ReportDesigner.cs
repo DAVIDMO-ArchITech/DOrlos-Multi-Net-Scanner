@@ -265,14 +265,46 @@ public sealed class ReportDesigner : Window
         _pieces.Items.Clear();
         foreach (var b in _design.Blocks)
         {
-            var text = new StackPanel();
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = b.KindName + (b.Half ? "  ·  half width" : ""), FontWeight = FontWeights.SemiBold });
             if (b.Summary is { Length: > 0 } s) text.Children.Add(PageKit.Muted(s));
-            _pieces.Items.Add(new ListBoxItem { Content = text, Tag = b, Padding = new Thickness(8, 6, 8, 6) });
+            var row = new DockPanel();
+            var icon = PieceIcon(b.Kind, b.Chart);
+            DockPanel.SetDock(icon, Dock.Left);
+            row.Children.Add(icon);
+            row.Children.Add(text);
+            _pieces.Items.Add(new ListBoxItem { Content = row, Tag = b, Padding = new Thickness(8, 6, 8, 6) });
         }
         _pieces.SelectedIndex = _design.Blocks.Count == 0 ? -1 : Math.Clamp(select, 0, _design.Blocks.Count - 1);
         _loading = false;
         if (rebuildProps) BuildProps();
+    }
+
+    /// <summary>A glyph per kind of piece (and per chart style), so the list reads at a glance.</summary>
+    internal static string PieceGlyph(BlockKind kind, ChartKind chart) => kind switch
+    {
+        BlockKind.Heading => "\uE8D2",
+        BlockKind.Text => "\uE70F",
+        BlockKind.Numbers => "\uE8EF",
+        BlockKind.Chart => chart switch { ChartKind.Donut => "\uEB05", ChartKind.Bars => "\uE9D2", ChartKind.Meters => "\uEC4A", _ => "\uE80A" },
+        BlockKind.AddressMap => "\uF0E2",
+        BlockKind.Connections => "\uE968",
+        BlockKind.WorthALook => "\uE7BA",
+        BlockKind.Devices => "\uE8FD",
+        BlockKind.About => "\uE946",
+        _ => "\uE7C3",
+    };
+
+    private static Border PieceIcon(BlockKind kind, ChartKind chart)
+    {
+        var glyph = new TextBlock { Text = PieceGlyph(kind, chart), FontSize = 15, Foreground = System.Windows.Media.Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        glyph.SetResourceReference(StyleProperty, "Icon");
+        glyph.Foreground = System.Windows.Media.Brushes.White;
+        var box = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 10, 0), Child = glyph,
+            VerticalAlignment = VerticalAlignment.Center };
+        box.SetResourceReference(Border.BackgroundProperty, "BrandBrush");
+        return box;
     }
 
     private ReportBlock? Selected => _pieces.SelectedIndex is var i && i >= 0 && i < _design.Blocks.Count ? _design.Blocks[i] : null;
@@ -289,7 +321,7 @@ public sealed class ReportDesigner : Window
     {
         var menu = new ContextMenu();
         void Item(string text, Func<ReportBlock> make) =>
-            menu.Items.Add(new MenuItem { Header = text }.Also(m => m.Click += (_, _) =>
+            menu.Items.Add(new MenuItem { Header = text, Icon = new TextBlock { Text = PieceGlyph(make().Kind, make().Chart) }.Also(t => t.SetResourceReference(StyleProperty, "Icon")) }.Also(m => m.Click += (_, _) =>
             {
                 int at = Math.Max(0, _pieces.SelectedIndex + 1);
                 Change(d => d.Blocks.Insert(Math.Min(at, d.Blocks.Count), make()));

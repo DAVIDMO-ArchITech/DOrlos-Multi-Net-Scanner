@@ -42,6 +42,9 @@ public sealed class HostResult : INotifyPropertyChanged
     public string? Vendor { get; set; }
     public string? VendorShort { get; set; }
     public string? VendorCountry { get; set; }
+    /// <summary>The maker the MAC block is registered to, when the device itself names a different maker (Brother printers use
+    /// network cards whose block belongs to Foxconn's "Cloud Network Technology"). Null when the two agree.</summary>
+    public string? MacVendor { get; set; }
     public bool RandomizedMac { get; set; }
 
     // Services

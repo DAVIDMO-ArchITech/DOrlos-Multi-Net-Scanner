@@ -22,10 +22,10 @@ public partial class ScanPage : UserControl
         DataContext = vm;
         ProfileBox.ItemsSource = ScanViewModel.Profiles;
         ApplyColumnVisibility();
-        ShowDetails(Settings.ShowDetails);
+        UpdateDetails();
         vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ScanViewModel.Selected)) BuildDetails(vm.Selected);
+            if (e.PropertyName == nameof(ScanViewModel.Selected)) { BuildDetails(vm.Selected); UpdateDetails(); }
         };
         InputBindings.Add(new KeyBinding(new RelayCommand(() => { SearchBox.Focus(); SearchBox.SelectAll(); }), Key.F, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(new RelayCommand(() => Copy(Selection().Select(h => h.Ip))), Key.C, ModifierKeys.Control));
@@ -39,11 +39,60 @@ public partial class ScanPage : UserControl
 
     // ── Details panel ─────────────────────────────────────────────────────────
 
-    public void ShowDetails(bool show)
+    /// <summary>The width the user dragged the panel to, kept while it's hidden.</summary>
+    private double _detailsWidth = 380;
+
+    /// <summary>The details panel is open exactly while a device is selected, so the results get the room otherwise.</summary>
+    private void UpdateDetails()
     {
-        DetailsPane.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        bool open = _vm.Selected != null;
+        DetailsPane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         Splitter.Visibility = DetailsPane.Visibility;
-        DetailsCol.Width = show ? new GridLength(380) : new GridLength(0);
+        DetailsCol.MinWidth = open ? 280 : 0;
+        DetailsCol.Width = open ? new GridLength(_detailsWidth) : new GridLength(0);
+        // The arrow points the way the panel will move when clicked.
+        DetailsToggleGlyph.Text = open ? "\uE76C" : "\uE76B";
+        DetailsToggle.ToolTip = open ? "Hide the details (deselects the device)" : "Show the details of the selected device (or the first one)";
+    }
+
+    private void Splitter_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (DetailsCol.ActualWidth >= 280) _detailsWidth = DetailsCol.ActualWidth;
+    }
+
+    private void DetailsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Selected != null) { Deselect(); return; }
+        var pick = Grid.SelectedItem as HostResult ?? Grid.Items.OfType<HostResult>().FirstOrDefault();
+        if (pick == null) return;
+        Grid.SelectedItem = pick;
+        Grid.ScrollIntoView(pick);
+    }
+
+    private void Deselect()
+    {
+        Grid.UnselectAll();
+        _vm.Selected = null;
+    }
+
+    /// <summary>
+    /// A click on a clear part of the window (no button, box, list row or other control) deselects the device and
+    /// closes the details panel. Clicks inside the panel keep it open.
+    /// </summary>
+    public void DeselectIfClear(DependencyObject? source)
+    {
+        if (_vm.Selected == null || source == null) return;
+        for (var d = source; d != null; d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                 ? System.Windows.Media.VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+        {
+            if (ReferenceEquals(d, DetailsPane) || ReferenceEquals(d, DetailsToggle)) return;
+            if (d is ButtonBase or TextBoxBase or PasswordBox or ComboBox or ComboBoxItem or Slider or ScrollBar or Thumb
+                or DataGridRow or DataGridColumnHeader or ListBoxItem or MenuItem or Menu or GridSplitter
+                or System.Windows.Documents.Hyperlink) return;
+            if (d is FrameworkElement { Cursor: { } c } && c == Cursors.Hand) return; // clickable things such as the scan plan tabs
+            if (d is Window) break;
+        }
+        Deselect();
     }
 
     private void BuildDetails(HostResult? h)
@@ -64,7 +113,8 @@ public partial class ScanPage : UserControl
         Rows(IdentityGrid,
             ("Name", h.Name), ("Device type", h.DeviceTypeName.Length > 0 ? $"{h.DeviceTypeName} ({h.DeviceConfidence} confidence)" : null),
             ("Why we think so", WhyText(h)),
-            ("Maker", h.Vendor), ("Maker's country", h.VendorCountry), ("Model", h.Model.Length > 0 ? h.Model : null),
+            ("Maker", h.Vendor), ("Maker's country", h.VendorCountry),
+            ("Network card maker", h.MacVendor is { } mv ? $"{mv}  (the MAC address block's owner; the device itself says {h.Vendor})" : null), ("Model", h.Model.Length > 0 ? h.Model : null),
             ("Operating system", h.OsGuess), ("DNS name", h.DnsName is { } dn ? dn + (h.DnsSource is { } ds ? $"  (from {ds})" : "") : null), ("Windows name", h.NetBiosName), ("Bonjour name", h.MdnsName),
             ("Workgroup / domain", h.Workgroup), ("Logged-on user", h.LoggedOnUser),
             ("Seen before", h.IsAlive && Settings.TrackNewDevices ? (h.IsNew ? "No: new on this network" : "Yes" + (h.KnownNote is { } kn ? $". {kn}" : "")) : null));
@@ -193,7 +243,6 @@ public partial class ScanPage : UserControl
         {
             var o = Settings.Openers.FirstOrDefault(o => o.AppliesTo(h) && !string.IsNullOrEmpty(o.RequiresPorts));
             if (o != null) RunOpener(o, h);
-            else if (!Settings.ShowDetails) { Settings.ShowDetails = true; ShowDetails(true); }
         }
     }
 
@@ -345,9 +394,19 @@ public partial class ScanPage : UserControl
     private void Export_Click(object sender, RoutedEventArgs e) => Export();
 
     /// <summary>The report designer, previewing with this tab's devices (or every tab's, merged, when asked).</summary>
-    private void Report_Click(object sender, RoutedEventArgs e)
+    private void Report_Click(object sender, RoutedEventArgs e) => Report();
+
+    private void Clear_Click(object sender, RoutedEventArgs e)
     {
-        if (ExportSets("Report", out _) is not { Count: > 0 } sets) return;
+        if (!_vm.IsIdle) { _vm.Status = "Stop the scan first, then clear."; return; }
+        _vm.Clear();
+        _vm.Status = "Cleared. Press Scan to scan again.";
+    }
+
+    public void Report()
+    {
+        if (!_vm.HasResults && !_vm.Workspace.Tabs.Any(t => t.HasResults)) { _vm.Status = "Scan first (or open a saved scan), then make a PDF report."; return; }
+        if (ExportSets("PDF report", out _) is not { Count: > 0 } sets) return;
         ReportDesigner.Open(Owner, sets[0].Rows, sets[0].Name);
     }
 
@@ -399,11 +458,13 @@ public partial class ScanPage : UserControl
         };
         if (dlg.ShowDialog(Owner) != true) return;
         var fmt = Exporter.Formats[Math.Clamp(dlg.FilterIndex - 1, 0, Exporter.Formats.Length - 1)].Format;
+        List<string>? columns = null;
+        if (Exporter.UsesColumns(fmt) && (columns = ColumnPicker.Ask(Owner, "Export", rows.Count)) == null) return;
         try
         {
             if (!separate)
             {
-                Exporter.Export(dlg.FileName, rows, fmt, TitleFor(sets[0].Name, rows));
+                Exporter.Export(dlg.FileName, rows, fmt, TitleFor(sets[0].Name, rows), columns);
                 _vm.Status = $"Exported {rows.Count} device(s) to {dlg.FileName}";
                 if (fmt is ExportFormat.Html or ExportFormat.Excel or ExportFormat.Pdf) OpenFile(dlg.FileName);
             }
@@ -413,7 +474,7 @@ public partial class ScanPage : UserControl
                 var stem = Path.GetFileNameWithoutExtension(dlg.FileName);
                 var ext = Path.GetExtension(dlg.FileName);
                 foreach (var (name, set) in sets)
-                    Exporter.Export(Path.Combine(dir, $"{stem} - {SafeName(name)}{ext}"), set, fmt, TitleFor(name, set));
+                    Exporter.Export(Path.Combine(dir, $"{stem} - {SafeName(name)}{ext}"), set, fmt, TitleFor(name, set), columns);
                 _vm.Status = $"Exported {sets.Count} scan plans ({rows.Count} devices) to {dir}, one file per plan.";
             }
             Settings.LastFolder = Path.GetDirectoryName(dlg.FileName) ?? "";
@@ -430,6 +491,7 @@ public partial class ScanPage : UserControl
         if (sets == null) return;
         int count = sets.Sum(x => x.Rows.Count);
         if (count == 0) { _vm.Status = "Nothing to open yet."; return; }
+        if (ColumnPicker.Ask(Owner, "Open in Excel", count) is not { } columns) return;
         try
         {
             var dir = Path.Combine(Path.GetTempPath(), "Multi-Net Scanner");
@@ -437,7 +499,7 @@ public partial class ScanPage : UserControl
             foreach (var (name, rows) in sets.Where(x => x.Rows.Count > 0))
             {
                 var path = Path.Combine(dir, $"Network scan {SafeName(name)} {DateTime.Now:yyyy-MM-dd HHmmss}.xlsx");
-                Exporter.Export(path, rows, ExportFormat.Excel, TitleFor(name, rows));
+                Exporter.Export(path, rows, ExportFormat.Excel, TitleFor(name, rows), columns);
                 OpenFile(path);
             }
             _vm.Status = $"Opened {count} device(s) in Excel{(sets.Count > 1 ? $" ({sets.Count} workbooks)" : "")}. Use Save As in Excel to keep it.";
