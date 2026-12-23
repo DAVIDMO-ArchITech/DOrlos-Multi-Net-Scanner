@@ -120,10 +120,6 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
                 <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="Live"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Live}"/>
-                <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5"
-                             IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=New}">
-                    <TextBlock><Run Text="New "/><Run Text="{Binding NewCount, Mode=OneWay}" Foreground="{StaticResource NewBrush}" FontWeight="SemiBold"/></TextBlock>
-                </RadioButton>
                 <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="Open ports"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=Ports}"/>
                 <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="Web pages"
@@ -133,6 +129,11 @@
                 <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5" Content="All addresses"
                              IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=All}" Checked="ShowAll_Checked"
                              ToolTip="Also list addresses that didn't answer"/>
+                <RadioButton Style="{StaticResource NavItem}" GroupName="{Binding Plan.Id, StringFormat=Show-{0}}" Margin="0" Padding="10,5"
+                             IsChecked="{Binding Show, Converter={StaticResource EqualsConv}, ConverterParameter=New}"
+                             ToolTip="Devices this PC hasn't seen before on this network (needs device history on, in Settings)">
+                    <TextBlock><Run Text="New Since Scan "/><Run Text="{Binding NewCount, Mode=OneWay}" Foreground="{StaticResource NewBrush}" FontWeight="SemiBold"/></TextBlock>
+                </RadioButton>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <Button Style="{StaticResource SubtleButton}" Click="Columns_Click" ToolTip="Choose columns">
