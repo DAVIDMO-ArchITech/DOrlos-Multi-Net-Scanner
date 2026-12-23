@@ -551,6 +551,7 @@ public sealed class Scanner
     public static void Identify(HostResult h)
     {
         OuiInfo? oui = null;
+        h.MacVendor = null;
         if (h.MacValue is ulong mac)
         {
             oui = OuiDatabase.Shared.Lookup(mac);
@@ -560,7 +561,50 @@ public sealed class Scanner
         }
         var reportedOs = h.OsGuess;
         DeviceClassifier.Classify(h, oui);
+        UseDeviceMaker(h);
         if (!h.IsThisPc && !string.IsNullOrEmpty(reportedOs) && string.IsNullOrEmpty(h.OsGuess)) h.OsGuess = reportedOs;
+    }
+
+    /// <summary>
+    /// The device's own SNMP answer names its maker more reliably than the MAC block: many printers, cameras and appliances
+    /// use network modules made by someone else. When the two disagree, the device's maker is shown and the MAC block's
+    /// maker is kept as <see cref="HostResult.MacVendor"/>.
+    /// </summary>
+    public static void UseDeviceMaker(HostResult h)
+    {
+        if (h.IsThisPc || h.SnmpIdentity?.Brand is not { Length: > 0 } brand) return;
+        if (h.Vendor is { Length: > 0 } v && SameMaker(v, brand)) return;
+        if (h.Vendor is { Length: > 0 } macVendor && !h.RandomizedMac) h.MacVendor = macVendor;
+        h.Vendor = brand; h.VendorShort = brand; h.VendorCountry = null;
+    }
+
+    /// <summary>Short brand names and the registered names they go by.</summary>
+    private static readonly Dictionary<string, string[]> MakerAliases = new()
+    {
+        ["hp"] = ["hewlett"], ["hpe"] = ["hewlett"], ["apc"] = ["americanpowerconversion", "schneider"],
+        ["schneider"] = ["americanpowerconversion"], ["supermicro"] = ["supermicro"], ["hikvision"] = ["hikvision"],
+        ["dahua"] = ["dahua"], ["lexmark"] = ["lexmark"], ["konicaminolta"] = ["konica"], ["fujifilm"] = ["fuji"],
+    };
+
+    /// <summary>
+    /// "Brother Industries, LTD." and "Brother" are the same maker, and so are "Hewlett Packard" and "HP / HPE":
+    /// compare letters only, either way round, each part of a "A / B" brand, and the short-name aliases.
+    /// </summary>
+    public static bool SameMaker(string registered, string brand)
+    {
+        static string Letters(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        var reg = Letters(registered);
+        if (reg.Length == 0) return false;
+        foreach (var part in brand.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var b = Letters(part);
+            if (b.Length == 0) continue;
+            if (reg.Contains(b) || b.Contains(reg)) return true;
+            var first = Letters(new string(part.TakeWhile(c => c != ' ' && c != ',').ToArray()));
+            if (first.Length >= 3 && reg.StartsWith(first)) return true;
+            if (MakerAliases.TryGetValue(b, out var names) && names.Any(reg.StartsWith)) return true;
+        }
+        return false;
     }
 
     private static async Task<string?> ReverseDnsAsync(uint ip, int timeoutMs, CancellationToken ct)

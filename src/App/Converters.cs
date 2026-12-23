@@ -40,7 +40,13 @@ public sealed class EqualsToVisibilityConverter : IValueConverter
 public sealed class EqualsConverter : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c) => (value?.ToString() ?? "") == (p?.ToString() ?? "");
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => value is true ? Enum.TryParse(t, p?.ToString(), out var r) ? r! : p! : Binding.DoNothing;
+    public object ConvertBack(object value, Type t, object p, CultureInfo c)
+    {
+        if (value is not true) return Binding.DoNothing;
+        // The target can be a string (the scan page's filter) or an enum: only parse when it really is an enum.
+        var target = Nullable.GetUnderlyingType(t) ?? t;
+        return target.IsEnum && Enum.TryParse(target, p?.ToString(), out var r) ? r! : p?.ToString() ?? "";
+    }
 }
 
 public sealed class InverseBoolConverter : IValueConverter

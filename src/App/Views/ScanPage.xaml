@@ -147,16 +147,23 @@
                         <TextBlock Text="Open in Excel" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource SubtleButton}" Click="Report_Click" ToolTip="Design and create a PDF report">
+                <Button Style="{StaticResource SubtleButton}" Click="Report_Click" ToolTip="Design and create a PDF report (Ctrl+P)">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9F9;" FontSize="13"/>
-                        <TextBlock Text="Report" Margin="6,0,0,0"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xEA90;" FontSize="13"/>
+                        <TextBlock Text="PDF report" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource SubtleButton}" Click="Export_Click" ToolTip="Export what's shown (Ctrl+E)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="13"/>
                         <TextBlock Text="Export" Margin="6,0,0,0"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SubtleButton}" Click="Clear_Click" ToolTip="Clear these results (the list of networks stays)"
+                        IsEnabled="{Binding HasResults}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE894;" FontSize="13"/>
+                        <TextBlock Text="Clear" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -189,7 +196,8 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition x:Name="SplitterCol" Width="Auto"/>
-                <ColumnDefinition x:Name="DetailsCol" Width="380" MinWidth="0"/>
+                <ColumnDefinition x:Name="DetailsCol" Width="0" MinWidth="0"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <DataGrid x:Name="Grid" ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False"
@@ -320,10 +328,17 @@
                            Text="Press Scan (F5). Every subnet in the list is scanned at the same time."/>
             </StackPanel>
 
-            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent" x:Name="Splitter"/>
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent" x:Name="Splitter"
+                          Visibility="Collapsed" DragCompleted="Splitter_DragCompleted"/>
+
+            <!-- Hides and shows the details panel; hiding it also deselects the device. -->
+            <Button x:Name="DetailsToggle" Grid.Column="3" Style="{StaticResource EdgeToggleRight}" VerticalAlignment="Center" Margin="0,0,-20,0"
+                    Click="DetailsToggle_Click" Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
+                <TextBlock x:Name="DetailsToggleGlyph" Style="{StaticResource Icon}" Text="&#xE76B;" FontSize="12" FontWeight="Bold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            </Button>
 
             <!-- ═══ Details ═══ -->
-            <Border Grid.Column="2" x:Name="DetailsPane" Style="{StaticResource Card}" Padding="0">
+            <Border Grid.Column="2" x:Name="DetailsPane" Style="{StaticResource Card}" Padding="0" Visibility="Collapsed">
                 <Grid>
                     <TextBlock Style="{StaticResource Muted}" Text="Select a device to see everything found about it." Margin="16"
                                Visibility="{Binding HasSelection, Converter={StaticResource InvBoolToVis}}"/>

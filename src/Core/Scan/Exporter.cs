@@ -37,6 +37,7 @@ public static class Exporter
         ("MAC", h => h.Mac),
         ("Vendor", h => h.Vendor),
         ("Vendor country", h => h.VendorCountry),
+        ("Network card maker", h => h.MacVendor),
         ("Model", h => h.Model),
         ("SNMP object ID", h => h.Snmp?.ObjectId),
         ("Serial", h => h.Printer?.Serial ?? h.Discovery.Select(d => d.Serial).FirstOrDefault(x => !string.IsNullOrEmpty(x))),
@@ -70,30 +71,46 @@ public static class Exporter
         ("Scanned", h => h.ScannedAt.ToString("yyyy-MM-dd HH:mm:ss")),
     ];
 
-    public static void Export(string path, IReadOnlyList<HostResult> hosts, ExportFormat format, string title)
+    /// <summary>Every column an export can have, in order.</summary>
+    public static IReadOnlyList<string> ColumnNames => Columns.Select(c => c.Header).ToList();
+
+    /// <summary>The columns ticked until the user picks their own: what most people need, without the long tail.</summary>
+    public static readonly string[] DefaultColumns =
+        ["IP", "Status", "Name", "Device type", "MAC", "Vendor", "Model", "Serial", "OS guess", "Ping ms", "DNS name",
+         "Open ports", "Services", "Web", "Shares", "Subnet", "New device", "Comment"];
+
+    /// <summary>The formats laid out in columns, where the user can choose which columns go in.</summary>
+    public static bool UsesColumns(ExportFormat f) => f is ExportFormat.Excel or ExportFormat.Csv or ExportFormat.Tsv
+        or ExportFormat.Html or ExportFormat.Xml or ExportFormat.Text;
+
+    private static (string Header, Func<HostResult, string?> Value)[] Pick(IReadOnlyCollection<string>? columns) =>
+        columns is null ? Columns : Columns.Where(c => columns.Contains(c.Header)).ToArray() is { Length: > 0 } picked ? picked : Columns;
+
+    /// <param name="columns">Which columns to include (by header), or null for all of them.</param>
+    public static void Export(string path, IReadOnlyList<HostResult> hosts, ExportFormat format, string title, IReadOnlyCollection<string>? columns = null)
     {
-        if (format == ExportFormat.Excel) { XlsxExport.Write(path, hosts, Columns, title); return; }
+        if (format == ExportFormat.Excel) { XlsxExport.Write(path, hosts, Pick(columns), title); return; }
         if (format == ExportFormat.Pdf) { ScanReport.Write(path, hosts, title); return; }
-        File.WriteAllText(path, Render(hosts, format, title), new UTF8Encoding(format is ExportFormat.Csv or ExportFormat.Tsv));
+        File.WriteAllText(path, Render(hosts, format, title, columns), new UTF8Encoding(format is ExportFormat.Csv or ExportFormat.Tsv));
     }
 
-    public static string Render(IReadOnlyList<HostResult> hosts, ExportFormat format, string title) => format switch
+    public static string Render(IReadOnlyList<HostResult> hosts, ExportFormat format, string title, IReadOnlyCollection<string>? columns = null) => format switch
     {
         ExportFormat.Excel => throw new NotSupportedException("Excel workbooks are binary: use Export()."),
         ExportFormat.Pdf => throw new NotSupportedException("PDF reports are binary: use Export()."),
         ExportFormat.RawText => RawText(hosts, title),
-        ExportFormat.Csv => Delimited(hosts, ','),
-        ExportFormat.Tsv => Delimited(hosts, '\t'),
-        ExportFormat.Html => Html(hosts, title),
-        ExportFormat.Xml => Xml(hosts, title),
+        ExportFormat.Csv => Delimited(hosts, ',', Pick(columns)),
+        ExportFormat.Tsv => Delimited(hosts, '\t', Pick(columns)),
+        ExportFormat.Html => columns is null ? Html(hosts, title) : HtmlTable(hosts, title, Pick(columns)),
+        ExportFormat.Xml => Xml(hosts, title, Pick(columns)),
         ExportFormat.Json => Json(hosts),
-        ExportFormat.Text => Text(hosts, title),
+        ExportFormat.Text => Text(hosts, title, Pick(columns)),
         ExportFormat.IpList => string.Join(Environment.NewLine, hosts.Select(h => h.Ip)) + Environment.NewLine,
         ExportFormat.IpPortList => string.Join(Environment.NewLine, hosts.SelectMany(h => h.OpenPorts.Select(p => $"{h.Ip}:{p}"))) + Environment.NewLine,
         _ => throw new ArgumentOutOfRangeException(nameof(format)),
     };
 
-    private static string Delimited(IReadOnlyList<HostResult> hosts, char sep)
+    private static string Delimited(IReadOnlyList<HostResult> hosts, char sep, (string Header, Func<HostResult, string?> Value)[] Columns)
     {
         string Esc(string? s)
         {
@@ -109,7 +126,7 @@ public static class Exporter
         return sb.ToString();
     }
 
-    private static string Text(IReadOnlyList<HostResult> hosts, string title)
+    private static string Text(IReadOnlyList<HostResult> hosts, string title, (string Header, Func<HostResult, string?> Value)[] Columns)
     {
         var sb = new StringBuilder();
         sb.AppendLine(title);
@@ -118,7 +135,7 @@ public static class Exporter
         {
             sb.AppendLine();
             sb.AppendLine($"{h.Ip}  {h.Name}  [{(h.IsAlive ? "alive" : "dead")}]");
-            foreach (var (header, value) in Columns.Skip(2))
+            foreach (var (header, value) in Columns.Where(c => c.Header is not ("IP" or "Status" or "Name")))
             {
                 var v = value(h);
                 if (!string.IsNullOrWhiteSpace(v)) sb.AppendLine($"  {header,-18} {v}");
@@ -140,7 +157,7 @@ public static class Exporter
         return sb.ToString();
     }
 
-    private static string Xml(IReadOnlyList<HostResult> hosts, string title)
+    private static string Xml(IReadOnlyList<HostResult> hosts, string title, (string Header, Func<HostResult, string?> Value)[] Columns)
     {
         static string Tag(string header) => new string(header.Where(char.IsLetterOrDigit).ToArray());
         var doc = new XDocument(new XElement("scan",
@@ -161,6 +178,39 @@ public static class Exporter
     };
 
     private static string Json(IReadOnlyList<HostResult> hosts) => JsonSerializer.Serialize(hosts, JsonOptions);
+
+    /// <summary>An HTML table with exactly the columns picked.</summary>
+    private static string HtmlTable(IReadOnlyList<HostResult> hosts, string title, (string Header, Func<HostResult, string?> Value)[] cols)
+    {
+        static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
+        var sb = new StringBuilder();
+        sb.Append($$"""
+            <!DOCTYPE html>
+            <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>{{E(title)}}</title>
+            <style>
+              :root { color-scheme: light dark; --brand:#0EA5E9; --line:color-mix(in srgb, currentColor 14%, transparent); }
+              body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; margin: 28px; }
+              h1 { font-size: 22px; margin: 0 0 4px; } .sub { opacity:.7; margin-bottom: 18px; }
+              table { border-collapse: collapse; width: 100%; } th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align: top; }
+              th { position: sticky; top: 0; background: Canvas; font-weight: 600; } tr:hover td { background: color-mix(in srgb, var(--brand) 7%, transparent); }
+              .dead { opacity:.5 } footer { margin-top: 18px; opacity: .6; font-size: 12px; }
+            </style></head><body>
+            <h1>{{E(title)}}</h1>
+            <div class="sub">{{hosts.Count(h => h.IsAlive)}} live devices · {{hosts.Count}} addresses listed · {{DateTime.Now:f}}</div>
+            <table><thead><tr>
+            """);
+        foreach (var c in cols) sb.Append($"<th>{E(c.Header)}</th>");
+        sb.Append("</tr></thead><tbody>");
+        foreach (var h in hosts)
+        {
+            sb.Append($"<tr class=\"{(h.IsAlive ? "" : "dead")}\">");
+            foreach (var c in cols) sb.Append($"<td>{E(c.Value(h))}</td>");
+            sb.Append("</tr>");
+        }
+        sb.Append("</tbody></table><footer>Made with D.Orlo's Multi-Net Scanner</footer></body></html>");
+        return sb.ToString();
+    }
 
     private static string Html(IReadOnlyList<HostResult> hosts, string title)
     {
