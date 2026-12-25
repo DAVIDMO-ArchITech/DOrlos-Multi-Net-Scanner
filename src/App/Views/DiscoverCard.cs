@@ -67,12 +67,23 @@ public sealed class DiscoverCard
         grid.Columns.Add(Col("MAC address", nameof(Row.Mac), 140));
         grid.Columns.Add(Col("Maker", nameof(Row.Maker), 170));
         grid.Columns.Add(Col("Name", nameof(Row.Name), 160));
-        grid.Columns.Add(Col("Model", nameof(Row.Model), 220));
+        grid.Columns.Add(Col("Model", nameof(Row.Model), 220, star: true));
         grid.Columns.Add(Col("Type", nameof(Row.Type), 120));
         grid.Columns.Add(Col("Found by", nameof(Row.How), 170));
-        grid.Columns.Add(Col("Details", nameof(Row.Details), 300, star: true));
         var last = Col("Last heard", nameof(Row.LastHeard), 90); ((System.Windows.Data.Binding)last.Binding).StringFormat = "T";
         grid.Columns.Add(last);
+        // Details (address conflicts, the switch port and VLAN, software) are often long, and a column for them was
+        // squeezed to nothing at common window sizes. They get their own full-width line under the row instead.
+        var details = new FrameworkElementFactory(typeof(TextBlock));
+        details.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(Row.Details)));
+        details.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
+        details.SetValue(FrameworkElement.MarginProperty, new Thickness(8, 0, 12, 8));
+        details.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        var hideEmpty = new Style(typeof(TextBlock));
+        hideEmpty.Triggers.Add(new Trigger { Property = TextBlock.TextProperty, Value = "", Setters = { new Setter(UIElement.VisibilityProperty, Visibility.Collapsed) } });
+        details.SetValue(FrameworkElement.StyleProperty, hideEmpty);
+        grid.RowDetailsTemplate = new DataTemplate { VisualTree = details };
+        grid.RowDetailsVisibilityMode = DataGridRowDetailsVisibilityMode.Visible;
         grid.ItemsSource = _rows;
         grid.MinHeight = 220; grid.MaxHeight = 520; grid.Margin = new Thickness(0, 10, 0, 0);
         grid.SelectionChanged += (_, _) => { if (grid.SelectedItem is Row r) _oneIp.Text = r.Ip; };
