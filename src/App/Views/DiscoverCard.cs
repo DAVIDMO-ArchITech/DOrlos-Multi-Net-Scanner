@@ -261,7 +261,11 @@ public sealed class DiscoverCard
         }
         r.MacValue = a.SenderMac;
         r.AddMethod(a.Kind == ArpKind.Announcement ? "Heard (announced itself)" : "Heard (ARP)");
+        if (a.TagVlans.Count > 0 && (r.Details.Length == 0 || r.Details.StartsWith("Tagged VLAN"))) r.Details = TagText(a.TagVlans);
     }
+
+    /// <summary>"Tagged VLAN 40", or "Tagged VLANs 100 / 40" for QinQ (outer tag first).</summary>
+    private static string TagText(IReadOnlyList<int> tags) => (tags.Count == 1 ? "Tagged VLAN " : "Tagged VLANs ") + string.Join(" / ", tags);
 
     private void OnNeighbor(NeighborAnnouncement n)
     {
@@ -281,6 +285,7 @@ public sealed class DiscoverCard
         {
             n.PortId is { } port ? $"This PC is on its port {port}" + (n.PortDescription is { } pd ? $" ({pd})" : "") : null,
             n.Vlan is int v ? $"VLAN {v}" : null,
+            n.TagVlans.Count > 0 ? TagText(n.TagVlans) : null,
             Short(n.Software),
         }.Where(x => x != null));
     }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.16 (2026-12-25)
+
+- **Tagged VLANs show up.** When listening hears a frame that carries an 802.1Q tag, the device's details in Network Tools → Find devices now read "Tagged VLAN 40" (or "Tagged VLANs 100 / 40" for QinQ, outer tag first), next to the port VLAN a switch announces in LLDP or CDP. A scan's LLDP/CDP note gets the same ", tagged VLAN …". Many adapter drivers remove tags before Windows sees them, so most PCs only hear untagged frames. Needs D.Orlo's Network Engine 0.50.5.
+
 ## 2.0.15 (2026-12-25)
 
 - **Port lists come from the engine.** The ports whose web pages are read, the ports knocked on to find devices, the ports asked again on flood-protected devices, and the ports behind "Open in web browser" are now read from D.Orlo's Network Engine 0.50.4 instead of copies in the app. Each engine list holds everything the app's copy had, plus the engine's own: web pages are now also read on 8880 and on 4443, 8843, 7443, 9443 and 11443 (FortiGate, Sophos and UniFi consoles) when those ports are open. No extra ports are scanned. Needs engine 0.50.4.
