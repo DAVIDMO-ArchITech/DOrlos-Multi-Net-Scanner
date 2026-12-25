@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.17 (2026-12-25)
+
+- **Find devices: details are readable at any window size.** In Network Tools → Find devices, the Details column (address conflicts, the switch port and VLAN this PC is on, a switch's software) was squeezed to a sliver at common window sizes, such as 1920×1080 at 125% scaling. Details now get their own full-width line under any device that has them, and the Model column takes the spare width.
+
 ## 2.0.16 (2026-12-25)
 
 - **Tagged VLANs show up.** When listening hears a frame that carries an 802.1Q tag, the device's details in Network Tools → Find devices now read "Tagged VLAN 40" (or "Tagged VLANs 100 / 40" for QinQ, outer tag first), next to the port VLAN a switch announces in LLDP or CDP. A scan's LLDP/CDP note gets the same ", tagged VLAN …". Many adapter drivers remove tags before Windows sees them, so most PCs only hear untagged frames. Needs D.Orlo's Network Engine 0.50.5.
