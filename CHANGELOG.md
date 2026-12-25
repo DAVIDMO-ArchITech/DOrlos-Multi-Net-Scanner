@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.12 (2026-12-25)
+
+- **Status bar counts are labelled correctly.** It said "MAC database: 59,678 makers", but 59,678 is the number of address blocks. It now reads "MAC database: 59,678 blocks · 34,224 makers".
+
 ## 2.0.11 (2026-12-25)
 
 - **MAC lookup says when an address is private.** A randomized (locally administered) MAC that isn't in any registry now reads "Private (randomized) address: no maker" in the Maker column, and a group address reads "Multicast/group address: no maker". Before, the Maker column said only "Not registered", and the explanation sat in the Note column, which is off-screen at the default window width.

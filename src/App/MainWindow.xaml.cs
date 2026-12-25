@@ -94,7 +94,7 @@ public partial class MainWindow : Window
         try
         {
             var db = OuiDatabase.Shared;
-            DbInfo.Text = $"MAC database: {db.Count:N0} makers · {db.BuiltUtc:MMM yyyy}";
+            DbInfo.Text = $"MAC database: {db.Count:N0} blocks · {db.MakerCount:N0} makers · {db.BuiltUtc:MMM yyyy}";
             DbInfo.ToolTip = $"{db.Origin}\nBuilt {db.BuiltUtc:yyyy-MM-dd} from {db.Sources}\nSHA-256 {db.Sha256}";
         }
         catch (Exception ex) { DbInfo.Text = "MAC database unavailable"; DbInfo.ToolTip = ex.Message; }
