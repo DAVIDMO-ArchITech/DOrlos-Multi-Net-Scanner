@@ -233,7 +233,7 @@ public sealed class Scanner
             if (n != null && !h.Discovery.Any(d => d.Source == n.Protocol))
             {
                 h.Discovery.Add(new DiscoveryInfo(n.Protocol, n.DeviceName, n.Platform, n.Manufacturer, n.Software, n.Serial,
-                    NeighborKind(n.Capabilities), n.PortId is { Length: > 0 } port ? $"announced from port {port}" + (n.Vlan is int v ? $", VLAN {v}" : "") : null));
+                    NeighborKind(n.Capabilities), n.PortId is { Length: > 0 } port ? $"announced from port {port}" + (n.Vlan is int v ? $", VLAN {v}" : "") + (n.TagVlans.Count > 0 ? $", tagged VLAN {string.Join(" / ", n.TagVlans)}" : "") : null));
                 Identify(h);
                 updated.Add(h);
             }
