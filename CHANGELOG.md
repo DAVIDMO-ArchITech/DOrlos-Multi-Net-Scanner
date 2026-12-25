@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.15 (2026-12-25)
+
+- **Port lists come from the engine.** The ports whose web pages are read, the ports knocked on to find devices, the ports asked again on flood-protected devices, and the ports behind "Open in web browser" are now read from D.Orlo's Network Engine 0.50.4 instead of copies in the app. Each engine list holds everything the app's copy had, plus the engine's own: web pages are now also read on 8880 and on 4443, 8843, 7443, 9443 and 11443 (FortiGate, Sophos and UniFi consoles) when those ports are open. No extra ports are scanned. Needs engine 0.50.4.
+- **The smart second pass now reads what it finds.** When the second pass (ports this kind of device usually has) finds a web port open, its page is read if no page came back in the first pass, and its greeting is read on greeting ports, as in the first pass. Before, ports found by the second pass were only listed.
+
 ## 2.0.14 (2026-12-25)
 
 - **Demo office: the Roku TV has Roku's port.** The demo's Conference Room TV (10.20.0.80, a Roku TV 7000X) listed Google Cast's ports 8008 and 8009 plus 8443, which Roku TVs don't use. It now has Roku's own control port, 8060, so its details read "8060 (Roku)". Data change only, in `docs/demo-office.mnscan`.

@@ -352,7 +352,8 @@ public sealed class Scanner
         }
     }
 
-    private static readonly HashSet<int> RetryPorts = [21, 22, 23, 53, 80, 443, 445, 631, 3389, 5000, 5900, 8080, 8443, 9100];
+    // Port knowledge comes from the engine's port lists; what to do with it is decided here.
+    private static readonly HashSet<int> RetryPorts = PortLists.Retry.Numbers().ToHashSet();
 
     private static async Task<T> Gated<T>(SemaphoreSlim gate, Func<Task<T>> work, CancellationToken ct)
     {
@@ -360,8 +361,8 @@ public sealed class Scanner
         try { return await work(); } finally { gate.Release(); }
     }
 
-    private static readonly int[] HttpPorts = [80, 81, 8000, 8008, 8080, 8081, 8888, 3000, 5000, 9000, 7547];
-    private static readonly int[] HttpsPorts = [443, 8443, 4433, 5001, 10443];
+    private static readonly HashSet<int> HttpPorts = PortLists.WebPages.Numbers().ToHashSet();
+    private static readonly HashSet<int> HttpsPorts = PortLists.SecureWebPages.Numbers().ToHashSet();
 
     private static async Task<HostResult> ScanHostAsync(uint ip, Context c, CancellationToken ct)
     {
@@ -539,6 +540,31 @@ public sealed class Scanner
                 {
                     h.SecondPassPorts = open2.Order().ToList();
                     h.OpenPorts = h.OpenPorts.Concat(open2).Distinct().Order().ToList();
+                    // Read what the new ports say, as for the first pass: web pages (if none came back yet) and greetings.
+                    var extra = new List<Task>();
+                    if (c.Web != null && h.Web.Count == 0)
+                    {
+                        var webPorts = open2.Where(HttpPorts.Contains).Take(2).Select(p => (p, false))
+                            .Concat(open2.Where(HttpsPorts.Contains).Take(2).Select(p => (p, true))).ToList();
+                        if (webPorts.Count > 0)
+                            extra.Add(Task.WhenAll(webPorts.Select(w => c.Web.ProbeAsync(ip, w.p, w.Item2, ct))).ContinueWith(t =>
+                            {
+                                if (t.IsCompletedSuccessfully) h.Web = t.Result.Where(w => w != null).Select(w => w!).ToList();
+                            }, TaskScheduler.Default));
+                    }
+                    if (o.Banners)
+                    {
+                        var bannerPorts = open2.Where(p => Banners.Ports.Contains(p) && !h.Banners.ContainsKey(p)).Take(4).ToList();
+                        if (bannerPorts.Count > 0)
+                            extra.Add(Task.WhenAll(bannerPorts.Select(p => Banners.GrabAsync(ip, p, Math.Max(1500, o.ProbeTimeoutMs), ct))).ContinueWith(t =>
+                            {
+                                if (!t.IsCompletedSuccessfully) return;
+                                var d = new SortedDictionary<int, string>(h.Banners);
+                                for (int i = 0; i < bannerPorts.Count; i++) if (t.Result[i] is { } b) d[bannerPorts[i]] = b;
+                                h.Banners = d;
+                            }, TaskScheduler.Default));
+                    }
+                    await Task.WhenAll(extra);
                     Identify(h);
                 }
             }
