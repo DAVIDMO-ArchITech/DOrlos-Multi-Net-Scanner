@@ -54,8 +54,8 @@ public sealed class Opener
 
     public static List<Opener> Defaults() =>
     [
-        new() { Name = "Open in web browser", Command = "http://{ip}/", RequiresPorts = "80,81,8000,8080,8081,8888,3000,5000,9000" },
-        new() { Name = "Open in web browser (HTTPS)", Command = "https://{ip}/", RequiresPorts = "443,8443,4433,5001" },
+        new() { Name = "Open in web browser", Command = "http://{ip}/", RequiresPorts = PortLists.WebPages.Ports },
+        new() { Name = "Open in web browser (HTTPS)", Command = "https://{ip}/", RequiresPorts = PortLists.SecureWebPages.Ports },
         new() { Name = "Explore shared folders", Command = "explorer.exe", Arguments = @"\\{ip}", RequiresPorts = "445,139" },
         new() { Name = "Remote Desktop", Command = "mstsc.exe", Arguments = "/v:{ip}", RequiresPorts = "3389" },
         new() { Name = "SSH", Command = "ssh.exe", Arguments = "{ip}", RequiresPorts = "22", InTerminal = true },

@@ -13,7 +13,7 @@ public sealed class ScanOptions
     public int PingTimeoutMs { get; set; } = 800;
     public bool UseArp { get; set; } = true;
     public bool UseTcpDiscovery { get; set; } = true;
-    public string TcpDiscoveryPorts { get; set; } = "80,443,445,22,3389,135,139,62078";
+    public string TcpDiscoveryPorts { get; set; } = PortLists.Knock.Ports;
     /// <summary>Scan every address fully even if nothing answers (for devices that hide from ping).</summary>
     public bool TreatAllAsAlive { get; set; }
 
