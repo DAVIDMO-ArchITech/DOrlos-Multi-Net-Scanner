@@ -14,7 +14,7 @@
     <AssemblyTitle>D.Orlo's Multi-Net Scanner</AssemblyTitle>
     <Company>D.Orlo</Company>
     <Copyright>Copyright © 2026 D.Orlo</Copyright>
-    <Version>2.0.10</Version>
+    <Version>2.0.11</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <ServerGarbageCollection>false</ServerGarbageCollection>

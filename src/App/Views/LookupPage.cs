@@ -87,7 +87,9 @@ public sealed class LookupPage : UserControl
             {
                 var note = MacAddress.IsMulticast(mac) ? "Multicast/group address" : MacAddress.IsLocallyAdministered(mac) ? "Private (randomized) address: no maker" : "";
                 var info = db.Lookup(mac);
-                rows.Add(info == null ? new Row(line, "", "Not registered", "", "", "", "", note) : ToRow(line, FormatBlock(mac, info.PrefixBits), info, note));
+                // An unregistered private or group address says why in the Maker column: the Note column can be off-screen.
+                var unknown = MacAddress.IsMulticast(mac) ? "Multicast/group address: no maker" : MacAddress.IsLocallyAdministered(mac) ? "Private (randomized) address: no maker" : "Not registered";
+                rows.Add(info == null ? new Row(line, "", unknown, "", "", "", "", note) : ToRow(line, FormatBlock(mac, info.PrefixBits), info, note));
             }
             else if (db.LookupPrefix(line) is { } pinfo)
             {
