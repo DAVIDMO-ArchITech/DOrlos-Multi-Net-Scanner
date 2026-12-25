@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.13 (2026-12-25)
+
+- **Port names use what the device told us.** When one port means several things, the name now fits the device: its maker first, then its device type, then the usual ranking. In the demo office, the Hikvision cameras and recorder show "8000 (Hikvision)" instead of "8000 (HTTP-alt)". Applies to the details pane, the Services column, the CSV, HTML and Excel exports, and reports. Needs D.Orlo's Network Engine 0.50.2.
+
 ## 2.0.12 (2026-12-25)
 
 - **Status bar counts are labelled correctly.** It said "MAC database: 59,678 makers", but 59,678 is the number of address blocks. It now reads "MAC database: 59,678 blocks · 34,224 makers".

@@ -111,7 +111,7 @@ public static class XlsxExport
         var rows = new List<List<Cell>> { new() { new Text("IP", Header), new Text("Name", Header), new Text("Device type", Header), new Text("Port", Header), new Text("Service", Header) } };
         foreach (var h in hosts.Where(h => h.IsAlive))
             foreach (var p in h.OpenPorts)
-                rows.Add([new Text(h.Ip), new Text(h.Name), new Text(h.DeviceTypeName), new Num(p), new Text(PortDatabase.Shared.Short(p) ?? "")]);
+                rows.Add([new Text(h.Ip), new Text(h.Name), new Text(h.DeviceTypeName), new Num(p), new Text(h.PortName(p) ?? "")]);
         return Sheet(rows, [16, 30, 26, 8, 22], freezeTopRow: true, autoFilter: $"A1:E{rows.Count}");
     }
 

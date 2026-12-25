@@ -138,9 +138,9 @@ public partial class ScanPage : UserControl
             ("Address conflict", h.IpConflict),
             ("Report disagrees", h.Conflict));
         Rows(ServicesGrid,
-            ("Open ports", h.OpenPorts.Count > 0 ? string.Join(", ", h.OpenPorts.Select(p => PortDatabase.Shared.Describe(p))) : (h.IsAlive ? "None of the scanned ports" : null)),
+            ("Open ports", h.OpenPorts.Count > 0 ? string.Join(", ", h.OpenPorts.Select(h.PortText)) : (h.IsAlive ? "None of the scanned ports" : null)),
             ("Filtered ports", h.FilteredPorts.Count > 0 ? h.FilteredPortsText : null),
-            ("Found by second pass", h.SecondPassPorts.Count > 0 ? string.Join(", ", h.SecondPassPorts.Select(p => PortDatabase.Shared.Describe(p))) + "  (ports this kind of device usually has)" : null),
+            ("Found by second pass", h.SecondPassPorts.Count > 0 ? string.Join(", ", h.SecondPassPorts.Select(h.PortText)) + "  (ports this kind of device usually has)" : null),
             ("Web pages", h.Web.Count > 0 ? string.Join("\n", h.Web.Select(w => $"{w.Url}  {w.Title ?? ""}  [{w.Server ?? $"HTTP {w.Status}"}]" + (w.CertSubject != null ? $"  cert: {w.CertSubject}" : ""))) : null),
             ("Greetings", h.Banners.Count > 0 ? string.Join("\n", h.Banners.Select(b => $"{b.Key}: {b.Value}")) : null),
             ("Shared folders", h.Shares.Count > 0 ? string.Join(", ", h.Shares) : null));
