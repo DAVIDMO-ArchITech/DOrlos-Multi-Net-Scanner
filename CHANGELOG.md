@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.11 (2026-12-25)
+
+- **MAC lookup says when an address is private.** A randomized (locally administered) MAC that isn't in any registry now reads "Private (randomized) address: no maker" in the Maker column, and a group address reads "Multicast/group address: no maker". Before, the Maker column said only "Not registered", and the explanation sat in the Note column, which is off-screen at the default window width.
+
 ## 2.0.10 (2026-12-25)
 
 Smoke-test fixes found while making the 3.0 video. From here on, each fix ships as its own version (2.0.10, 2.0.11, ...).
