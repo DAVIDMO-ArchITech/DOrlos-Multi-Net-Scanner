@@ -1545,9 +1545,7 @@
       "VendorCountry": "United States",
       "RandomizedMac": false,
       "OpenPorts": [
-        8008,
-        8009,
-        8443
+        8060
       ],
       "FilteredPorts": [],
       "Shares": [],

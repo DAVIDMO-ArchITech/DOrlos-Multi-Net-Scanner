@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.14 (2026-12-25)
+
+- **Demo office: the Roku TV has Roku's port.** The demo's Conference Room TV (10.20.0.80, a Roku TV 7000X) listed Google Cast's ports 8008 and 8009 plus 8443, which Roku TVs don't use. It now has Roku's own control port, 8060, so its details read "8060 (Roku)". Data change only, in `docs/demo-office.mnscan`.
+
 ## 2.0.13 (2026-12-25)
 
 - **Port names use what the device told us.** When one port means several things, the name now fits the device: its maker first, then its device type, then the usual ranking. In the demo office, the Hikvision cameras and recorder show "8000 (Hikvision)" instead of "8000 (HTTP-alt)". Applies to the details pane, the Services column, the CSV, HTML and Excel exports, and reports. Needs D.Orlo's Network Engine 0.50.2.
