@@ -106,7 +106,7 @@ Compare the full hash with the matching filename in that version's release notes
 - **Its names:** DNS, Windows/NetBIOS name, workgroup and **logged-on user**, and Bonjour/mDNS.
 - **Its open ports and service greetings:** SSH, FTP, SMTP, Telnet, POP, IMAP, MySQL and VNC banners.
 - **Its MAC maker,** from the built-in database (below), plus TTL and randomized "private" Wi-Fi addresses.
-- **SNMP v1, v2c and v3**, matched against the shared device database of 695 product families and 297 makers, with 14,517 exact models from 256 makers' MIB sets, so many devices get their **exact model**. v3 passwords are stored encrypted for your Windows user (DPAPI), and communities and passwords are never written to scan files or reports.
+- **SNMP v1, v2c and v3**, matched against the shared device database of 694 product families and 297 makers, with 14,513 exact models from 256 makers' MIB sets, so many devices get their **exact model**. v3 passwords are stored encrypted for your Windows user (DPAPI), and communities and passwords are never written to scan files or reports.
 - **Printers and copiers** through the standard Printer MIB: maker, model, serial and supply levels for Brother, Canon, HP, Lexmark, Ricoh, Kyocera, Xerox, Toshiba, Samsung and others.
 - **What the device tells anyone who asks, with no login:** Philips Hue bridges, Shelly relays, QNAP NAS boxes, HPE iLO, Redfish server controllers, UniFi controllers, VMware hosts and NUT UPS servers.
 - **Listening during the scan:** devices that announce themselves (LLDP, CDP, MikroTik and Ubiquiti discovery) are heard and named as the scan runs.
