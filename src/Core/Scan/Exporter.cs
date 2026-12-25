@@ -156,7 +156,7 @@ public static class Exporter
         sb.AppendLine($"# {"IP",-15} {"MAC",-17} {Cut("Maker", 22)} {Cut("Type", 20)} {Cut("Name", 28)} {Cut("Model", 30)} Ports");
         foreach (var h in hosts)
             sb.AppendLine($"{h.Ip,-17} {h.Mac ?? "-",-17} {Cut(h.RandomizedMac ? "(private MAC)" : h.VendorShort ?? h.Vendor, 22)} {Cut(h.DeviceTypeName, 20)} {Cut(h.Name, 28)} {Cut(h.Model, 30)} " +
-                          string.Join(",", h.OpenPorts.Select(p => PortDatabase.Shared.Short(p) is { } sv ? $"{p}/{sv}" : p.ToString())));
+                          string.Join(",", h.OpenPorts.Select(p => h.PortName(p) is { } sv ? $"{p}/{sv}" : p.ToString())));
         return sb.ToString();
     }
 
@@ -245,7 +245,7 @@ public static class Exporter
         {
             sb.Append($"<tr class=\"{(h.IsAlive ? "" : "dead")}\"><td class=\"mono\">{E(h.Ip)}</td><td>{E(h.Name)}{(h.IsNew ? " <span class=\"new\">NEW</span>" : "")}</td>");
             sb.Append($"<td>{E(h.DeviceTypeName)}</td><td class=\"mono\">{E(h.Mac)}</td><td>{E(h.Vendor)}</td><td>{E(h.PingText)}</td>");
-            sb.Append($"<td>{E(string.Join(", ", h.OpenPorts.Select(p => PortDatabase.Shared.Describe(p))))}</td><td>{E(string.Join(" · ", new[] { h.WebText, h.SharesText }.Where(s => s.Length > 0)))}</td><td>{E(h.Comment)}</td></tr>");
+            sb.Append($"<td>{E(string.Join(", ", h.OpenPorts.Select(h.PortText)))}</td><td>{E(string.Join(" · ", new[] { h.WebText, h.SharesText }.Where(s => s.Length > 0)))}</td><td>{E(h.Comment)}</td></tr>");
         }
         sb.Append("</tbody></table><footer>Made with D.Orlo's Multi-Net Scanner</footer></body></html>");
         return sb.ToString();

@@ -485,7 +485,7 @@ public static class ScanReport
                         body.Item().Row(r =>
                         {
                             r.ConstantItem(80).Text("Open ports").FontColor(Ink2);
-                            r.RelativeItem().Text(string.Join("  ·  ", h.OpenPorts.Select(p => PortDatabase.Shared.Short(p) is { } s ? $"{p} {s}" : p.ToString())));
+                            r.RelativeItem().Text(string.Join("  ·  ", h.OpenPorts.Select(p => h.PortName(p) is { } s ? $"{p} {s}" : p.ToString())));
                         });
                     var why = h.TypeVotes.Where(v => v.Type == h.DeviceType && v.Weight > 0).OrderByDescending(v => v.Weight).Select(v => v.Reason).Distinct().Take(4).ToList();
                     if (why.Count > 0)
@@ -576,7 +576,7 @@ public static class ScanReport
         {
             var maker = Short(MakerAndModel(h.Vendor, h.Model), 40);
             var flags = string.Join(" ", h.Badges.Take(3).Select(x => x.Text));
-            var services = Short(string.Join(", ", h.OpenPorts.Select(p => PortDatabase.Shared.Short(p) ?? p.ToString()).Distinct()), 30);
+            var services = Short(string.Join(", ", h.OpenPorts.Select(p => h.PortName(p) ?? p.ToString()).Distinct()), 30);
             t.Cell().ShowEntire().BorderBottom(0.5f).BorderColor("#f0f0f0").PaddingVertical(1.5f).PaddingRight(4).Text(h.Ip).FontFamily(Mono).FontSize(7.5f);
             t.Cell().ShowEntire().BorderBottom(0.5f).BorderColor("#f0f0f0").PaddingVertical(1.5f).PaddingRight(4).Text(x =>
             {
@@ -712,7 +712,7 @@ public static class ScanReport
             {
                 case DataSource.DeviceTypes: return Counts(Hosts.Select(h => h.DeviceTypeName.Length > 0 ? h.DeviceTypeName : "Unidentified"));
                 case DataSource.Makers: return Counts(Hosts.Select(h => h.RandomizedMac ? "Private MAC" : h.VendorShort ?? h.Vendor));
-                case DataSource.Services: return Counts(Hosts.SelectMany(h => h.OpenPorts.Select(p => PortDatabase.Shared.Short(p) is { } sv ? $"{p} {sv}" : p.ToString())));
+                case DataSource.Services: return Counts(Hosts.SelectMany(h => h.OpenPorts.Select(p => h.PortName(p) is { } sv ? $"{p} {sv}" : p.ToString())));
                 case DataSource.OperatingSystems: return Counts(Hosts.Select(h => SimpleOs(h.OsGuess)));
                 case DataSource.FoundBy: return Counts(Hosts.SelectMany(h => h.FoundBy));
                 case DataSource.Confidence: return Counts(Hosts.Select(h => h.DeviceConfidence is { Length: > 0 } c ? c + " confidence" : null));

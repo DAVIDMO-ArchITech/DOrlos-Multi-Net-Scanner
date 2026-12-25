@@ -111,7 +111,13 @@ public sealed class HostResult : INotifyPropertyChanged
     [JsonIgnore] public string SharesText => string.Join(", ", Shares);
     [JsonIgnore] public string WebText => string.Join(" · ", Web.Select(w => w.Title ?? w.Server ?? $"HTTP {w.Status}").Distinct());
     [JsonIgnore] public string BannersText => string.Join(" · ", Banners.Select(b => $"{b.Key}: {b.Value}"));
-    [JsonIgnore] public string ServicesText => string.Join(", ", OpenPorts.Select(p => PortDatabase.Shared.Short(p)).Where(s => s != null).Distinct());
+    [JsonIgnore] public string ServicesText => string.Join(", ", OpenPorts.Select(PortName).Where(s => s != null).Distinct());
+    /// <summary>Who made this device, as it told us: the SNMP brand first, else the MAC maker.</summary>
+    [JsonIgnore] public string? Maker => SnmpIdentity?.Brand is { Length: > 0 } b ? b : VendorShort;
+    /// <summary>A port's short name for this device ("Hikvision" for a Hikvision camera's 8000), or null when nothing uses it.</summary>
+    public string? PortName(int port) => PortDatabase.Shared.Short(port, DeviceType, Maker);
+    /// <summary>"8000 (Hikvision)": the port with its name for this device.</summary>
+    public string PortText(int port) => PortDatabase.Shared.Describe(port, DeviceType, Maker);
     [JsonIgnore] public string Model => FirstOf(SnmpIdentity is { Match: SnmpMatch.Model } exact ? exact.DisplayName : null, Printer?.Model,
         SnmpIdentity is { Match: >= SnmpMatch.Family } id ? id.DisplayName : null, Discovery.Select(d => d.MakerModel).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)), UpnpModel, SnmpModel) ?? "";
     /// <summary>Small status tags for the results list. Warn badges flag something worth a look.</summary>
