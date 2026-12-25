@@ -163,7 +163,7 @@ anything that fails is marked here until it's fixed.
 |---|---|---|
 | Wake-on-LAN | Wakes a device by its MAC; optional last IP for devices on other subnets. | ✅ a bad MAC is refused: “That doesn't look like a MAC address (12 hex digits).” (a real wake packet wasn't sent) |
 | Device history | Lists the devices this PC remembers; forget selected or forget all. | ✅ 21 remembered devices listed, with Forget selected and Forget all |
-| Find devices on this network: Listen / live view | Listens for devices announcing themselves. | ⚠️ not run: listening uses Windows Packet Monitor, which needs admin rights (a UAC prompt) |
+| Find devices on this network: Listen / live view | Listens for devices announcing themselves. | ⚠️ not run: listening uses Windows Packet Monitor, which needs admin rights (a UAC prompt) and Windows 10 version 2004 or later |
 | Neighbor table | Reads this PC's ARP table. | ✅ 10 neighbors read from this PC's table; Windows' neighbor table lists 10 IPv4 device(s). Nothing was sent on the network. |
 | ARP sweep | Asks every address on the network for its MAC. | ✅ ARP sweep of Wi-Fi done: 10 device(s) answered. |
 | One address | Checks a single address. | ✅ 127.0.0.1 isn't on a network this PC is attached to, so ARP can't reach it. Identify with SNMP still can. |
