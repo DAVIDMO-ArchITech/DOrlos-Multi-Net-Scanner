@@ -91,7 +91,7 @@ public sealed class DiscoverCard
         var live = Button("Live view", "\uE7B3", click: (_, _) =>
         {
             if (_listener.IsRunning) { _status.Text = "Stop listening first: Packet Monitor runs one capture at a time."; return; }
-            if (!PktMonListener.OpenLiveView()) _status.Text = "Couldn't open Packet Monitor (it needs admin, and Windows 10 1809 or later).";
+            if (!PktMonListener.OpenLiveView()) _status.Text = "Couldn't open Packet Monitor (it needs admin, and Windows 10 version 2004 or later).";
         });
         live.ToolTip = "Opens Packet Monitor's own live display of ARP, LLDP and CDP in a console window (admin).";
         _listen.ToolTip = "Listens on this PC's network adapters (wired and Wi-Fi) for ARP, LLDP and CDP with Windows' Packet Monitor. Needs admin: Windows asks once.";

@@ -124,6 +124,7 @@ public sealed class Scanner
         var alerts = new System.Collections.Concurrent.ConcurrentDictionary<uint, ArpAlert>();
         var arpWatch = new ArpWatch(ctx.Gateways, ctx.ArpCache);
         await using var listener = o.ListenDuringScan && PktMonListener.IsAvailable ? new PktMonListener() : null;
+        if (o.ListenDuringScan && listener is null) Status?.Invoke("Scanning without listening: it needs Packet Monitor from Windows 10 version 2004 or later.");
         if (listener != null)
         {
             listener.ArpHeard += a =>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.18 (2026-12-25)
+
+- **Listening says which Windows it needs.** Hearing ARP, LLDP and CDP uses Packet Monitor's pcapng conversion, which arrived in Windows 10 version 2004. On older Windows 10 builds, a scan with "Listen on the adapter during the scan" turned on now says "Scanning without listening" instead of skipping it silently, and the Live view message names version 2004 (it said 1809). Needs D.Orlo's Network Engine 0.50.6.
+
 ## 2.0.17 (2026-12-25)
 
 - **Find devices: details are readable at any window size.** In Network Tools → Find devices, the Details column (address conflicts, the switch port and VLAN this PC is on, a switch's software) was squeezed to a sliver at common window sizes, such as 1920×1080 at 125% scaling. Details now get their own full-width line under any device that has them, and the Model column takes the spare width.
