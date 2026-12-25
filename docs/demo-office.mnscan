@@ -102,7 +102,19 @@
         "Name": "core-sw1",
         "Description": "Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.4a",
         "Location": "HQ server room",
-        "Contact": "it@example.com"
+        "Contact": "it@example.com",
+        "ObjectId": "1.3.6.1.4.1.9.1.2436"
+      },
+      "SnmpIdentity": {
+        "Match": "Model",
+        "Brand": "Cisco",
+        "Type": "NetworkEquipment",
+        "FamilyId": "cisco-catalyst-9000-switch",
+        "Family": "Catalyst 9200 / 9300 / 9400 / 9500 / 9600 switches",
+        "Model": "Catalyst 9300 24-port PoE+ switch",
+        "ModelDescription": null,
+        "Status": null,
+        "Manage": "CLI; SNMP; WebUI; NETCONF (830) and RESTCONF (443) when enabled"
       },
       "DeviceType": "NetworkEquipment",
       "DeviceTypeName": "Network Equipment",
