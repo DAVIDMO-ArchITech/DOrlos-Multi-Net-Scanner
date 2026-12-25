@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.10 (2026-12-25)
+
+Smoke-test fixes found while making the 3.0 video. From here on, each fix ships as its own version (2.0.10, 2.0.11, ...).
+
+- **Demo office scan shows an exact model.** The demo's core switch (10.20.0.2) now reports a real SNMP sysObjectID, 1.3.6.1.4.1.9.1.2436, so the Model column shows the device database's exact match, "Catalyst 9300 24-port PoE+ switch", instead of the raw SNMP description. Before this, no device in the demo showed the exact-model feature. Data change only, in `docs/demo-office.mnscan`.
+
 ## 2.0.0 (2026-12-23)
 
 The first full release: everything from the 1.8 and 1.9 builds, tested feature by feature (see the [Help and feature list](docs/HELP.md)).
