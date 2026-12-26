@@ -111,7 +111,7 @@ Compare the full hash with the matching filename in that version's release notes
 - **What the device tells anyone who asks, with no login:** Philips Hue bridges, Shelly relays, QNAP NAS boxes, HPE iLO, Redfish server controllers, UniFi controllers, VMware hosts and NUT UPS servers.
 - **Listening during the scan:** devices that announce themselves (LLDP, CDP, MikroTik and Ubiquiti discovery) are heard and named as the scan runs.
 
-The 30 device types include Router, Firewall, Switch/AP, PC, Server, Phone, Printer, **Security Camera, NVR, IP Phone, UPS, HVAC/Building Automation, Access Control/Card Reader**, Smart Device/IoT, Smart Speaker, TV/Media, Game Console, NAS, Virtual Machine, Hypervisor, Server Management (iDRAC/iLO/IPMI), Single-Board Computer, Industrial/PLC, AV/Conferencing, Point of Sale, Medical, Wearable, Vehicle/EV charger, and This PC.
+The 29 device types (plus Unknown) are Router, Firewall, Switch/AP, PC, Server, Phone, Printer, **Security Camera, NVR, IP Phone, UPS, HVAC/Building Automation, Access Control/Card Reader**, Smart Device/IoT, Smart Speaker, TV/Media, Game Console, NAS, Virtual Machine, Hypervisor, Server Management (iDRAC/iLO/IPMI), Single-Board Computer, Industrial/PLC, AV/Conferencing, Point of Sale, Medical, Wearable, Vehicle/EV charger, and This PC.
 
 **Shows everything it found**
 - Columns for IP, name, type, MAC, maker, model, ping, TTL, OS guess, open and filtered ports, services, web pages, shared folders, workgroup, user, subnet and how each device was found. Show or hide any column.
