@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="470" viewBox="0 0 1280 470" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#1a2636"/></pattern>
+    <filter id="neon" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <style>
+      .flow { stroke-dasharray: 6 8; animation: flow 1.2s linear infinite; }
+      @keyframes flow { to { stroke-dashoffset: -14; } }
+      .mono { font-family: Consolas, 'Cascadia Mono', monospace; }
+      .h { font-size: 15px; letter-spacing: 4px; font-weight: 700; }
+      .t { font-size: 15px; fill: #e2e8f0; }
+      .s { font-size: 13px; fill: #94a3b8; }
+    </style>
+  </defs>
+  <rect width="1280" height="470" rx="22" fill="#05070d"/>
+  <rect width="1280" height="470" rx="22" fill="url(#dots)"/>
+  <text x="640" y="48" text-anchor="middle" font-size="24" font-weight="700" fill="#f1f5f9">How a scan works</text>
+  <text x="640" y="74" text-anchor="middle" font-size="15" fill="#94a3b8">Every range at the same time. Every clue kept. One answer per device, with its reason.</text>
+
+  <!-- connectors -->
+  <g fill="none" stroke-width="2.5">
+    <path class="flow" d="M262 270 H292" stroke="#22d3ee"/>
+    <path class="flow" d="M514 270 H544" stroke="#38bdf8"/>
+    <path class="flow" d="M766 270 H796" stroke="#a78bfa"/>
+    <path class="flow" d="M1018 270 H1048" stroke="#4ade80"/>
+  </g>
+  <g fill="#e2e8f0"><path d="M292 264 l10 6 -10 6z"/><path d="M544 264 l10 6 -10 6z"/><path d="M796 264 l10 6 -10 6z"/><path d="M1048 264 l10 6 -10 6z"/></g>
+
+  <!-- 1 NETWORKS -->
+  <rect x="40" y="104" width="222" height="330" rx="16" fill="#0b1220" stroke="#22d3ee" stroke-width="2" filter="url(#neon)"/>
+  <text x="151" y="138" text-anchor="middle" class="mono h" fill="#22d3ee">1 · NETWORKS</text>
+  <g class="mono" font-size="14" fill="#e2e8f0">
+    <rect x="60" y="160" width="182" height="34" rx="9" fill="#0f1a2b" stroke="#164e63"/><text x="151" y="182" text-anchor="middle">192.168.1.0/24</text>
+    <rect x="60" y="204" width="182" height="34" rx="9" fill="#0f1a2b" stroke="#164e63"/><text x="151" y="226" text-anchor="middle">10.0.0.1-10.0.3.254</text>
+    <rect x="60" y="248" width="182" height="34" rx="9" fill="#0f1a2b" stroke="#164e63"/><text x="151" y="270" text-anchor="middle">172.16.5.*</text>
+    <rect x="60" y="292" width="182" height="34" rx="9" fill="#0f1a2b" stroke="#164e63"/><text x="151" y="314" text-anchor="middle">printer.lan</text>
+  </g>
+  <text x="151" y="362" text-anchor="middle" class="s">scanned side by side,</text>
+  <text x="151" y="380" text-anchor="middle" class="s">addresses dealt across ranges</text>
+  <text x="151" y="408" text-anchor="middle" class="s">Recurring Scan: every 5–90 min</text>
+
+  <!-- 2 FIND -->
+  <rect x="292" y="104" width="222" height="330" rx="16" fill="#0b1220" stroke="#38bdf8" stroke-width="2" filter="url(#neon)"/>
+  <text x="403" y="138" text-anchor="middle" class="mono h" fill="#38bdf8">2 · FIND</text>
+  <g class="t">
+    <text x="316" y="178">● Ping, with second chances</text>
+    <text x="316" y="208">● ARP and the neighbor table</text>
+    <text x="316" y="238">● TCP knock if ping is blocked</text>
+    <text x="316" y="268">● mDNS and UPnP replies</text>
+    <text x="316" y="298">● Listening: LLDP, CDP,</text>
+    <text x="332" y="318">MikroTik, Ubiquiti</text>
+  </g>
+  <text x="403" y="380" text-anchor="middle" class="s">devices that ignore ping</text>
+  <text x="403" y="398" text-anchor="middle" class="s">are still found</text>
+
+  <!-- 3 ASK -->
+  <rect x="544" y="104" width="222" height="330" rx="16" fill="#0b1220" stroke="#a78bfa" stroke-width="2" filter="url(#neon)"/>
+  <text x="655" y="138" text-anchor="middle" class="mono h" fill="#a78bfa">3 · ASK</text>
+  <g class="t">
+    <text x="568" y="178">● MAC maker (offline)</text>
+    <text x="568" y="208">● SNMP v1 / v2c / v3</text>
+    <text x="568" y="238">● Printer MIB, switch tables</text>
+    <text x="568" y="268">● Web titles, certificates</text>
+    <text x="568" y="298">● Service greetings</text>
+    <text x="568" y="328">● NetBIOS, Hue, Shelly,</text>
+    <text x="584" y="348">QNAP, iLO, Redfish …</text>
+  </g>
+  <text x="655" y="398" text-anchor="middle" class="s">no login, read-only</text>
+
+  <!-- 4 DECIDE -->
+  <rect x="796" y="104" width="222" height="330" rx="16" fill="#0b1220" stroke="#4ade80" stroke-width="2" filter="url(#neon)"/>
+  <text x="907" y="138" text-anchor="middle" class="mono h" fill="#4ade80">4 · DECIDE</text>
+  <g class="mono" font-size="13">
+    <text x="818" y="174" fill="#94a3b8">weighted votes</text>
+    <rect x="818" y="186" width="150" height="14" rx="4" fill="#4ade80"/><text x="974" y="198" fill="#e2e8f0">cam</text>
+    <rect x="818" y="208" width="54" height="14" rx="4" fill="#475569"/><text x="878" y="220" fill="#94a3b8">NVR</text>
+    <rect x="818" y="230" width="22" height="14" rx="4" fill="#475569"/><text x="846" y="242" fill="#94a3b8">PC</text>
+  </g>
+  <rect x="816" y="266" width="182" height="76" rx="10" fill="#0f1a2b" stroke="#166534"/>
+  <text x="907" y="292" text-anchor="middle" font-size="16" font-weight="700" fill="#f1f5f9">Security Camera</text>
+  <text x="907" y="314" text-anchor="middle" font-size="13" fill="#4ade80">High confidence</text>
+  <text x="907" y="332" text-anchor="middle" font-size="12" fill="#94a3b8">+ the reason why</text>
+  <text x="907" y="380" text-anchor="middle" class="s">the machine decides the type,</text>
+  <text x="907" y="398" text-anchor="middle" class="s">not the software on it</text>
+
+  <!-- 5 SHARE -->
+  <rect x="1048" y="104" width="192" height="330" rx="16" fill="#0b1220" stroke="#fbbf24" stroke-width="2" filter="url(#neon)"/>
+  <text x="1144" y="138" text-anchor="middle" class="mono h" fill="#fbbf24">5 · SHARE</text>
+  <g class="mono" font-size="14" fill="#e2e8f0">
+    <rect x="1068" y="160" width="152" height="30" rx="8" fill="#0f1a2b" stroke="#78350f"/><text x="1144" y="180" text-anchor="middle">Excel .xlsx</text>
+    <rect x="1068" y="198" width="152" height="30" rx="8" fill="#0f1a2b" stroke="#78350f"/><text x="1144" y="218" text-anchor="middle">PDF report</text>
+    <rect x="1068" y="236" width="152" height="30" rx="8" fill="#0f1a2b" stroke="#78350f"/><text x="1144" y="256" text-anchor="middle">HTML report</text>
+    <rect x="1068" y="274" width="152" height="30" rx="8" fill="#0f1a2b" stroke="#78350f"/><text x="1144" y="294" text-anchor="middle">Word</text>
+    <rect x="1068" y="312" width="152" height="30" rx="8" fill="#0f1a2b" stroke="#78350f"/><text x="1144" y="332" text-anchor="middle">CSV · JSON · XML</text>
+  </g>
+  <text x="1144" y="380" text-anchor="middle" class="s">or save the scan</text>
+  <text x="1144" y="398" text-anchor="middle" class="s">as one .mnscan file</text>
+</svg>
