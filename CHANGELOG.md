@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.46 (2026-12-26)
+
+- **The deeper dark reaches the window's edges.** The title bar, menu bar, left menu and the strip behind the scan plan tabs were still Windows' backdrop grey (#202020); in the dark theme they are now near-black (#0C0C0C) like the rest, in every window. Light mode keeps Windows' own colours.
+
 ## 2.0.45 (2026-12-26)
 
 - **A deeper, richer dark theme.** The dark theme no longer looks washed out:
