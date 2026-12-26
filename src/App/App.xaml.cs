@@ -50,8 +50,12 @@ public partial class App : Application
             if (dark) Current.Resources[key] = Frozen(color);
             else Current.Resources.Remove(key);
         }
+        _dark = dark;
+        foreach (Window w in Current.Windows) Chrome(w);
         if (!_watching)
         {
+            // Every window as it opens: dialogs, the Report Creator, the main window.
+            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((o, _) => { if (o is Window w) Chrome(w); }));
             // Follow Windows switching between light and dark while the app runs (System theme only).
             _watching = true;
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, e) =>
@@ -63,6 +67,33 @@ public partial class App : Application
     }
 
     private static string _theme = "System";
+    private static bool _dark;
+
+    /// <summary>
+    /// Fluent windows are see-through, with Windows' backdrop showing behind the menu bar, the left menu and the tabs,
+    /// and Windows draws the title bar: in the deep dark both are painted near-black too. Light mode gets them back.
+    /// </summary>
+    private static void Chrome(Window w)
+    {
+        if (_dark) w.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "ApplicationBackgroundBrush");
+        else w.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        // COLORREF is 0x00BBGGRR; DWMWA_COLOR_DEFAULT puts Windows' own colour back.
+        int caption = _dark ? 0x000C0C0C : unchecked((int)0xFFFFFFFF);
+        try
+        {
+            _ = DwmSetWindowAttribute(hwnd, DwmCaptionColor, ref caption, sizeof(int));
+            _ = DwmSetWindowAttribute(hwnd, DwmBorderColor, ref caption, sizeof(int));
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
+    }
+
+    private const int DwmBorderColor = 34, DwmCaptionColor = 35;   // Windows 11 22000 and later; ignored before
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     private static bool _watching;
 
     // A deeper, richer dark than Fluent's: near-black chrome, a dark page and darker cards, so the cyan accent and the
