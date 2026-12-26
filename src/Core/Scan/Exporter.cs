@@ -66,6 +66,8 @@ public static class Exporter
         ("UPnP model", h => h.Upnp is { } u ? $"{u.Manufacturer} {u.Model} {u.ModelNumber}".Trim() : null),
         ("Found by", h => string.Join(" + ", h.FoundBy)),
         ("Subnet", h => h.Subnet),
+        ("Switch port", h => h.Location is null ? null : h.LocationText),
+        ("VLAN", h => h.VlanText),
         ("Scan", h => h.Plan),
         ("New device", h => h.IsNew ? "Yes" : ""),
         ("Comment", h => h.Comment),
@@ -78,7 +80,7 @@ public static class Exporter
     /// <summary>The columns ticked until the user picks their own: what most people need, without the long tail.</summary>
     public static readonly string[] DefaultColumns =
         ["IP", "Status", "Name", "Device type", "MAC", "Vendor", "Model", "Serial", "OS guess", "Ping ms", "DNS name",
-         "Open ports", "Services", "Web", "Shares", "Subnet", "New device", "Comment"];
+         "Open ports", "Services", "Web", "Shares", "Subnet", "Switch port", "VLAN", "New device", "Comment"];
 
     /// <summary>The formats laid out in columns, where the user can choose which columns go in.</summary>
     public static bool UsesColumns(ExportFormat f) => f is ExportFormat.Excel or ExportFormat.Word or ExportFormat.Csv or ExportFormat.Tsv

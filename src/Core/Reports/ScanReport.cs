@@ -650,7 +650,8 @@ public static class ScanReport
     private static IEnumerable<(string, string?)> Right(HostResult h) =>
     [
         ("Names", string.Join(" · ", new[] { h.DnsName, h.NetBiosName, h.MdnsName, h.Snmp?.Name, h.Upnp?.FriendlyName }.Where(x => !string.IsNullOrEmpty(x)).Distinct())),
-        ("Switch port", h.Location?.ToString()),
+        ("Switch port", h.Location is null ? null : h.LocationText),
+        ("VLAN", h.Vlan?.ToString()),
         ("Location", h.Snmp?.Location),
         ("Found by", h.FoundByText),
         ("Seen before", h.KnownNote),
