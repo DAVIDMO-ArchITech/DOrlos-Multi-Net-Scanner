@@ -61,6 +61,10 @@ public static class DeviceClassifier
     public static void Classify(HostResult h, OuiInfo? oui)
     {
         var v = new Votes();
+        // Software a box runs (a database, mail, Plex, the UniFi controller, net-snmp) runs on laptops just as well:
+        // it only backs up a Server that the machine itself shows (Windows Server, server hardware, DC roles, server
+        // names), and never makes one on its own.
+        var services = new List<(int Weight, string Reason)>();
 
         if (h.IsThisPc) v.Add(DeviceType.ThisComputer, 1000, "This is the PC running the scan");
         if (h.IsGateway) v.Add(DeviceType.Router, 120, "Default gateway of this network");
@@ -92,7 +96,7 @@ public static class DeviceClassifier
             if (s.ObjectId is { } oid)
             {
                 if (oid.StartsWith("1.3.6.1.4.1.311.")) v.Add(DeviceType.PC, 30, "SNMP: Windows");
-                if (oid.StartsWith("1.3.6.1.4.1.8072.")) v.Add(DeviceType.Server, 15, "SNMP: Linux (net-snmp)");
+                if (oid.StartsWith("1.3.6.1.4.1.8072.")) services.Add((15, "SNMP: Linux (net-snmp)"));
             }
         }
         foreach (var d in h.Discovery)
@@ -105,7 +109,8 @@ public static class DeviceClassifier
                 "nas" => (DeviceType.Nas, 95), "smart-home" => (DeviceType.SmartHome, 95), "ups" => (DeviceType.Ups, 95), "server" => (DeviceType.Server, 70),
                 _ => (DeviceType.Unknown, 0),
             };
-            if (type != DeviceType.Unknown) v.Add(type, weight, $"{d.Source}: {d.MakerModel ?? d.Kind}");
+            if (type == DeviceType.Server) services.Add((weight, $"{d.Source}: {d.MakerModel ?? d.Kind}"));
+            else if (type != DeviceType.Unknown) v.Add(type, weight, $"{d.Source}: {d.MakerModel ?? d.Kind}");
             TextVotes(v, $"{d.Maker} {d.Model}", 70, $"{d.Source} model");
         }
         foreach (var w in h.Web)
@@ -137,8 +142,8 @@ public static class DeviceClassifier
         if (p.Contains(3389) && p.Contains(445)) v.Add(DeviceType.PC, 35, "Windows remote desktop + file sharing");
         else if (p.Contains(3389)) v.Add(DeviceType.PC, 25, "Remote desktop open");
         if (Any(88, 389, 636, 3268) && p.Contains(445)) v.Add(DeviceType.Server, 70, "Domain controller ports (Kerberos/LDAP)");
-        if (Any(1433, 1521, 3306, 5432, 27017, 6379, 9200)) v.Add(DeviceType.Server, 40, "database server port open");
-        if (Any(25, 110, 143, 993, 995) && p.Contains(443)) v.Add(DeviceType.Server, 30, "mail server ports");
+        if (Any(1433, 1521, 3306, 5432, 27017, 6379, 9200)) services.Add((40, "database server port open"));
+        if (Any(25, 110, 143, 993, 995) && p.Contains(443)) services.Add((30, "mail server ports"));
         if (p.Contains(62078)) v.Add(DeviceType.PhoneTablet, 80, "iPhone/iPad sync port (62078)");
         if (p.Contains(5555)) v.Add(DeviceType.TvMedia, 25, "Android debug port (5555)");
         if (Any(8008, 8009)) v.Add(DeviceType.TvMedia, 50, "Chromecast / Google Cast ports");
@@ -156,7 +161,7 @@ public static class DeviceClassifier
         if (p.Contains(548)) v.Add(DeviceType.Nas, 25, "Apple file sharing (AFP)");
         if (p.Contains(5000) && p.Contains(5001) && !p.Contains(7000)) v.Add(DeviceType.Nas, 30, "NAS admin ports (5000/5001)");
         if (p.Contains(902)) v.Add(DeviceType.Hypervisor, 45, "VMware host port (902)");
-        if (p.Contains(32400)) v.Add(DeviceType.Server, 25, "Plex media server");
+        if (p.Contains(32400)) services.Add((25, "Plex media server"));
         if (p.Contains(23) && p.Contains(161) && !Any(445, 3389)) v.Add(DeviceType.NetworkEquipment, 25, "Telnet + SNMP management");
         if (Any(4899, 5900, 5800) && p.Contains(445)) v.Add(DeviceType.PC, 20, "remote control software (Radmin/VNC)");
 
@@ -173,6 +178,8 @@ public static class DeviceClassifier
         }
 
         foreach (var b in h.Banners.Values) TextVotes(v, b, 30, "service greeting");
+        if (v.Map.ContainsKey(DeviceType.Server)) foreach (var (w, r) in services) v.Add(DeviceType.Server, w, r);
+
         h.OsGuess = h.IsThisPc ? System.Runtime.InteropServices.RuntimeInformation.OSDescription : GuessOs(h);
 
         h.TypeVotes = v.All.OrderByDescending(x => x.Weight).ToList();
