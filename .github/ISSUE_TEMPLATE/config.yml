@@ -6,3 +6,6 @@ contact_links:
   - name: 💡 Suggest a feature
     url: https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/ideas
     about: Share and vote on ideas in Discussions
+  - name: 🏷️ Wrong maker, model, type or port name
+    url: https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine/issues/new?template=device_data.yml
+    about: Device knowledge lives in D.Orlo's Network Engine, so both apps get the fix

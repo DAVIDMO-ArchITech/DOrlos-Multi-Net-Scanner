@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#1a2636"/></pattern>
+    <filter id="neon" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <style>
+      .flow { stroke-dasharray: 6 8; animation: flow 1.2s linear infinite; }
+      @keyframes flow { to { stroke-dashoffset: -14; } }
+      .glow { animation: glow 3s ease-in-out infinite; }
+      @keyframes glow { 0%,100% { opacity: .75 } 50% { opacity: 1 } }
+      .mono { font-family: Consolas, 'Cascadia Mono', monospace; }
+    </style>
+  </defs>
+  <rect width="1280" height="440" rx="22" fill="#05070d"/>
+  <rect width="1280" height="440" rx="22" fill="url(#dots)"/>
+  <text x="64" y="56" font-size="24" font-weight="700" fill="#f1f5f9">Why we think so</text>
+  <text x="64" y="82" font-size="15" fill="#94a3b8">Every clue is kept, so the app can show its work.</text>
+
+  <!-- device -->
+  <rect x="64" y="112" width="260" height="290" rx="16" fill="#0b1220" stroke="#22d3ee" stroke-width="2" filter="url(#neon)"/>
+  <text x="194" y="146" text-anchor="middle" class="mono" font-size="14" letter-spacing="4" font-weight="700" fill="#22d3ee">DEVICE</text>
+  <text x="194" y="186" text-anchor="middle" class="mono" font-size="22" fill="#f1f5f9">10.20.0.41</text>
+  <text x="194" y="214" text-anchor="middle" font-size="15" fill="#cbd5e1">cam-parking.example.lan</text>
+  <g fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" filter="url(#neon)">
+    <rect x="150" y="252" width="74" height="44" rx="8"/><path d="M224 266 l28 -14 v44 l-28 -14"/><circle cx="187" cy="274" r="12"/><path d="M187 296 v34 M162 334 h50"/>
+  </g>
+  <text x="194" y="378" text-anchor="middle" class="mono" font-size="13" fill="#94a3b8">found by Ping + ARP</text>
+
+  <!-- clues -->
+  <g fill="none" stroke-width="2">
+    <path class="flow" d="M324 160 C 360 160 360 148 392 148" stroke="#fbbf24"/>
+    <path class="flow" d="M324 210 C 360 210 360 206 392 206" stroke="#22d3ee"/>
+    <path class="flow" d="M324 260 H392" stroke="#a78bfa"/>
+    <path class="flow" d="M324 310 C 360 310 360 314 392 314" stroke="#fb3b64"/>
+    <path class="flow" d="M324 360 C 360 360 360 372 392 372" stroke="#64748b"/>
+  </g>
+  <g font-size="15">
+    <rect x="392" y="124" width="470" height="46" rx="10" fill="#0b1220" stroke="#78350f"/>
+    <text x="410" y="153" class="mono" font-size="13" fill="#fbbf24">MAC</text><text x="470" y="153" fill="#e2e8f0">44:19:B6 → Hikvision, a camera maker</text>
+    <rect x="392" y="182" width="470" height="46" rx="10" fill="#0b1220" stroke="#164e63"/>
+    <text x="410" y="211" class="mono" font-size="13" fill="#22d3ee">WEB</text><text x="470" y="211" fill="#e2e8f0">title “Hikvision Web Client”, Server App-webs</text>
+    <rect x="392" y="240" width="470" height="46" rx="10" fill="#0b1220" stroke="#4c1d95"/>
+    <text x="410" y="269" class="mono" font-size="13" fill="#a78bfa">PORTS</text><text x="470" y="269" fill="#e2e8f0">554 RTSP video · 8000 (Hikvision)</text>
+    <rect x="392" y="298" width="470" height="46" rx="10" fill="#0b1220" stroke="#881337"/>
+    <text x="410" y="327" class="mono" font-size="13" fill="#fb3b64">SWITCH</text><text x="470" y="327" fill="#e2e8f0">core-sw1 · Gi1/0/41 · VLAN 40</text>
+    <rect x="392" y="356" width="470" height="46" rx="10" fill="#0b1220" stroke="#334155"/>
+    <text x="410" y="385" class="mono" font-size="13" fill="#94a3b8">TTL</text><text x="470" y="385" fill="#94a3b8">64 → Linux / embedded</text>
+  </g>
+
+  <!-- verdict -->
+  <path class="flow" d="M862 263 H 928" stroke="#4ade80" stroke-width="2.5" fill="none"/>
+  <path d="M928 257 l10 6 -10 6z" fill="#4ade80"/>
+  <g class="glow">
+    <rect x="944" y="150" width="272" height="226" rx="16" fill="#0b1220" stroke="#4ade80" stroke-width="2.5" filter="url(#neon)"/>
+  </g>
+  <text x="1080" y="186" text-anchor="middle" class="mono" font-size="14" letter-spacing="4" font-weight="700" fill="#4ade80">VERDICT</text>
+  <text x="1080" y="226" text-anchor="middle" font-size="24" font-weight="700" fill="#f1f5f9">Security Camera</text>
+  <rect x="1012" y="242" width="136" height="28" rx="8" fill="#14532d"/>
+  <text x="1080" y="261" text-anchor="middle" font-size="14" font-weight="700" fill="#bbf7d0">High confidence</text>
+  <text x="1080" y="300" text-anchor="middle" font-size="14" fill="#cbd5e1">web page title mentions</text>
+  <text x="1080" y="320" text-anchor="middle" font-size="14" fill="#cbd5e1">“Hikvision”</text>
+  <rect x="1022" y="336" width="116" height="24" rx="6" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="1080" y="353" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#22d3ee">SWITCHPORT OK</text>
+</svg>
