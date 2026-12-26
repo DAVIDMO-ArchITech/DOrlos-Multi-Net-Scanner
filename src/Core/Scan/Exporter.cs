@@ -33,6 +33,7 @@ public static class Exporter
         ("Status", h => h.IsAlive ? "Alive" : "Dead"),
         ("Name", h => h.Name),
         ("Device type", h => h.DeviceTypeName),
+        ("App Intelligence Detection", h => string.Join(", ", h.Badges.Select(b => b.Text))),
         ("Confidence", h => h.DeviceConfidence),
         ("Why", h => h.DeviceReason),
         ("MAC", h => h.Mac),
@@ -79,7 +80,7 @@ public static class Exporter
 
     /// <summary>The columns ticked until the user picks their own: what most people need, without the long tail.</summary>
     public static readonly string[] DefaultColumns =
-        ["IP", "Status", "Name", "Device type", "MAC", "Vendor", "Model", "Serial", "OS guess", "Ping ms", "DNS name",
+        ["IP", "Status", "Name", "Device type", "App Intelligence Detection", "MAC", "Vendor", "Model", "Serial", "OS guess", "Ping ms", "DNS name",
          "Open ports", "Services", "Web", "Shares", "Subnet", "Switchport", "VLAN", "New device", "Comment"];
 
     /// <summary>The formats laid out in columns, where the user can choose which columns go in.</summary>

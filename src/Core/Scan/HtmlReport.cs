@@ -16,7 +16,7 @@ internal static class HtmlReport
     private static readonly Dictionary<string, string> Labels = new()
     {
         ["IP"] = "IP address", ["MAC"] = "MAC address", ["Vendor"] = "Maker", ["OS guess"] = "OS", ["Ping ms"] = "Ping",
-        ["New device"] = "New", ["Network card maker"] = "Network card maker", ["Packet loss %"] = "Packet loss",
+        ["New device"] = "New", ["App Intelligence Detection"] = "App.I.D.", ["Network card maker"] = "Network card maker", ["Packet loss %"] = "Packet loss",
     };
 
     private static string Label(string header) => Labels.TryGetValue(header, out var l) ? l : header;
@@ -53,7 +53,7 @@ internal static class HtmlReport
 
         // The table: the columns picked, in the export's order.
         sb.Append("<div class=\"wrap\"><table id=\"t\"><thead><tr>");
-        for (int i = 0; i < cols.Length; i++) sb.Append($"<th data-i=\"{i}\" title=\"Sort by {E(Label(cols[i].Header))}\">{E(Label(cols[i].Header))}</th>");
+        for (int i = 0; i < cols.Length; i++) sb.Append($"<th data-i=\"{i}\" title=\"{E(cols[i].Header)}: click to sort\">{E(Label(cols[i].Header))}</th>");
         sb.Append("</tr></thead><tbody>");
         foreach (var h in hosts)
         {
@@ -112,17 +112,15 @@ internal static class HtmlReport
                 var sb = new StringBuilder("<td class=\"name\">");
                 sb.Append(E(v));
                 if (h.IsNew) sb.Append(" <span class=\"new\">NEW</span>");
-                if (h.Badges.Count > 0)
-                {
-                    sb.Append("<div class=\"badges\">");
-                    foreach (var b in h.Badges)
-                    {
-                        var label = b.Text.EndsWith(" OK", StringComparison.Ordinal) ? $"{E(b.Text[..^3])}<b> OK</b>" : E(b.Text);
-                        sb.Append($"<span class=\"badge{(b.Warn ? " warn" : "")}\" title=\"{E(b.Tip)}\">{label}</span>");
-                    }
-                    sb.Append("</div>");
-                }
                 return sb.Append("</td>").ToString();
+            case "App Intelligence Detection":
+                var tags = new StringBuilder("<td><div class=\"badges\">");
+                foreach (var b in h.Badges)
+                {
+                    var label = b.Text.EndsWith(" OK", StringComparison.Ordinal) ? $"{E(b.Text[..^3])}<b> OK</b>" : E(b.Text);
+                    tags.Append($"<span class=\"badge{(b.Warn ? " warn" : "")}\" title=\"{E(b.Tip)}\">{label}</span>");
+                }
+                return tags.Append("</div></td>").ToString();
             case "Model" or "Why" or "Web" or "Shares" or "Comment" or "Supplies" or "SNMP description" or "Switchport" or "UPnP model":
                 return $"<td class=\"long\">{E(v)}</td>";
             default: return $"<td>{E(v)}</td>";
@@ -146,7 +144,7 @@ internal static class HtmlReport
             if (header is "Status" or "Scanned") continue;
             var v = value(h);
             if (string.IsNullOrWhiteSpace(v)) continue;
-            sb.Append($"<div><dt>{E(Label(header))}</dt><dd>{E(v)}</dd></div>");
+            sb.Append($"<div><dt>{E(header == "App Intelligence Detection" ? header : Label(header))}</dt><dd>{E(v)}</dd></div>");
         }
         if (h.OpenPorts.Count > 0)
             sb.Append($"<div class=\"wide\"><dt>Ports, named for this device</dt><dd>{E(string.Join(" · ", h.OpenPorts.Select(h.PortText)))}</dd></div>");
@@ -197,7 +195,8 @@ internal static class HtmlReport
         .name { min-width:200px; }
         .st { font-size:11.5px; padding:1px 8px; border-radius:99px; } .st.up { color:var(--ok); background:color-mix(in srgb,var(--ok) 14%,transparent); } .st.down { color:var(--ink3); }
         .new { font-size:10.5px; font-weight:700; color:#111; background:var(--new); border-radius:4px; padding:0 5px; vertical-align:1px; }
-        .badges { margin-top:4px; display:flex; flex-wrap:wrap; gap:4px; }
+        .badges { display:flex; flex-wrap:wrap; gap:4px; min-width:120px; max-width:260px; }
+        td:has(.badges) { white-space:normal; }
         .badge { font-size:10px; font-weight:700; letter-spacing:.03em; color:var(--cyan); border:1px solid var(--cyan); border-radius:4px; padding:0 5px; white-space:nowrap; }
         .badge b { color:var(--ink); } .badge.warn { color:#fff; background:var(--warn); border-color:var(--warn); }
         .pills { display:flex; flex-wrap:wrap; gap:4px; min-width:150px; max-width:260px; }

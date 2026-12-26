@@ -74,7 +74,7 @@ public sealed partial class ScanViewModel : ObservableObject
     /// <summary>The columns Custom Filters can look in, named as in the device list.</summary>
     public static readonly (string Header, Func<HostResult, string?> Value)[] FilterColumns =
     [
-        ("Device type", h => h.DeviceTypeName), ("App Intelli", h => string.Join(" ", h.Badges.Select(b => b.Text))), ("IP address", h => h.Ip),
+        ("Device type", h => h.DeviceTypeName), ("App Intelligence Detection", h => string.Join(" ", h.Badges.Select(b => b.Text))), ("IP address", h => h.Ip),
         ("Maker", h => h.Vendor), ("Name", h => h.Name), ("MAC address", h => h.Mac), ("Switchport", h => h.LocationText), ("VLAN", h => h.VlanText),
         ("Model", h => h.Model), ("OS", h => h.OsGuess), ("Open ports", h => h.OpenPortsText), ("Services", h => h.ServicesText), ("Web", h => h.WebText),
         ("Shares", h => h.SharesText), ("Workgroup", h => h.Workgroup), ("User", h => h.LoggedOnUser), ("Subnet", h => h.Subnet),

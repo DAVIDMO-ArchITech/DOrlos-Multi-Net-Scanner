@@ -354,8 +354,8 @@ public partial class ScanPage : UserControl
 
     public void ApplyColumnVisibility()
     {
-        // columns renamed in 2.0.23: keep them hidden for anyone who had hidden them under the old names
-        foreach (var (old, now) in new[] { ("Status", "App Intelli"), ("Switch port", "Switchport") })
+        // columns renamed in 2.0.23 and 2.0.29: keep them hidden for anyone who had hidden them under the old names
+        foreach (var (old, now) in new[] { ("Status", "App Intelli"), ("App Intelli", "App Intelligence Detection"), ("Switch port", "Switchport") })
             if (Settings.HiddenColumns.Remove(old) && !Settings.HiddenColumns.Contains(now)) Settings.HiddenColumns.Add(now);
         foreach (var c in Grid.Columns)
             if (c.Header is string name && name.Length > 0)
