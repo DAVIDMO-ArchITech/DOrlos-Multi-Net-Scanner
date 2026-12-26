@@ -1231,7 +1231,7 @@ public sealed partial class ReportDesigner : Window
         var box = new TextBox
         {
             Text = get(), AcceptsReturn = multiline, TextWrapping = TextWrapping.Wrap, FontSize = size, Width = Math.Max(part.Width + 8, 160),
-            MinHeight = part.Height + 8, Padding = new Thickness(2), Background = new SolidColorBrush(Color.FromArgb(0xF4, 0xFF, 0xFF, 0xFF)),
+            MinHeight = part.Height + 8, Padding = new Thickness(2), Background = new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF)),
             Foreground = Brushes.Black, CaretBrush = Brushes.Black, BorderThickness = new Thickness(2), BorderBrush = Accent(1),
             ToolTip = multiline ? "Ctrl+Enter or click away to finish; Esc to cancel" : "Enter or click away to finish; Esc to cancel",
         };

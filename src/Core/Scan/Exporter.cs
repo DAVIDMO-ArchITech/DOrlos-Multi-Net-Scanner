@@ -115,7 +115,7 @@ public static class Exporter
         ExportFormat.RawText => RawText(hosts, title),
         ExportFormat.Csv => Delimited(hosts, ',', Pick(columns)),
         ExportFormat.Tsv => Delimited(hosts, '\t', Pick(columns)),
-        ExportFormat.Html => columns is null ? Html(hosts, title) : HtmlTable(hosts, title, Pick(columns)),
+        ExportFormat.Html => HtmlReport.Build(hosts, title, Pick(columns ?? DefaultColumns)),
         ExportFormat.Xml => Xml(hosts, title, Pick(columns)),
         ExportFormat.Json => Json(hosts),
         ExportFormat.Text => Text(hosts, title, Pick(columns)),
@@ -192,75 +192,6 @@ public static class Exporter
     };
 
     private static string Json(IReadOnlyList<HostResult> hosts) => JsonSerializer.Serialize(hosts, JsonOptions);
-
-    /// <summary>An HTML table with exactly the columns picked.</summary>
-    private static string HtmlTable(IReadOnlyList<HostResult> hosts, string title, (string Header, Func<HostResult, string?> Value)[] cols)
-    {
-        static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
-        var sb = new StringBuilder();
-        sb.Append($$"""
-            <!DOCTYPE html>
-            <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>{{E(title)}}</title>
-            <style>
-              :root { color-scheme: light dark; --brand:#0EA5E9; --line:color-mix(in srgb, currentColor 14%, transparent); }
-              body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; margin: 28px; }
-              h1 { font-size: 22px; margin: 0 0 4px; } .sub { opacity:.7; margin-bottom: 18px; }
-              table { border-collapse: collapse; width: 100%; } th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align: top; }
-              th { position: sticky; top: 0; background: Canvas; font-weight: 600; } tr:hover td { background: color-mix(in srgb, var(--brand) 7%, transparent); }
-              .dead { opacity:.5 } footer { margin-top: 18px; opacity: .6; font-size: 12px; }
-            </style></head><body>
-            <h1>{{E(title)}}</h1>
-            <div class="sub">{{hosts.Count(h => h.IsAlive)}} live devices · {{hosts.Count}} addresses listed · {{DateTime.Now:f}}</div>
-            <table><thead><tr>
-            """);
-        foreach (var c in cols) sb.Append($"<th>{E(c.Header)}</th>");
-        sb.Append("</tr></thead><tbody>");
-        foreach (var h in hosts)
-        {
-            sb.Append($"<tr class=\"{(h.IsAlive ? "" : "dead")}\">");
-            foreach (var c in cols) sb.Append($"<td>{E(c.Value(h))}</td>");
-            sb.Append("</tr>");
-        }
-        sb.Append("</tbody></table><footer>Made with D.Orlo's Multi-Net Scanner</footer></body></html>");
-        return sb.ToString();
-    }
-
-    private static string Html(IReadOnlyList<HostResult> hosts, string title)
-    {
-        static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
-        var alive = hosts.Count(h => h.IsAlive);
-        var sb = new StringBuilder();
-        sb.Append($$"""
-            <!DOCTYPE html>
-            <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>{{E(title)}}</title>
-            <style>
-              :root { color-scheme: light dark; --brand:#0EA5E9; --line:color-mix(in srgb, currentColor 14%, transparent); }
-              body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; margin: 28px; }
-              h1 { font-size: 22px; margin: 0 0 4px; } .sub { opacity:.7; margin-bottom: 18px; }
-              .chips span { display:inline-block; padding:4px 10px; margin:0 6px 8px 0; border-radius:99px; background:color-mix(in srgb, var(--brand) 16%, transparent); }
-              table { border-collapse: collapse; width: 100%; } th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align: top; }
-              th { position: sticky; top: 0; background: Canvas; font-weight: 600; } tr:hover td { background: color-mix(in srgb, var(--brand) 7%, transparent); }
-              .dead { opacity:.5 } .mono { font-family: Consolas, monospace; white-space: nowrap; } .new { color: var(--brand); font-weight: 600; }
-              footer { margin-top: 18px; opacity: .6; font-size: 12px; }
-            </style></head><body>
-            <h1>{{E(title)}}</h1>
-            <div class="sub">{{alive}} live devices · {{hosts.Count}} addresses listed · {{DateTime.Now:f}}</div>
-            <div class="chips">
-            """);
-        foreach (var g in hosts.Where(h => h.IsAlive).GroupBy(h => h.DeviceTypeName.Length == 0 ? "Unknown" : h.DeviceTypeName).OrderByDescending(g => g.Count()))
-            sb.Append($"<span>{E(g.Key)}: {g.Count()}</span>");
-        sb.Append("</div><table><thead><tr><th>IP</th><th>Name</th><th>Type</th><th>MAC</th><th>Vendor</th><th>Ping</th><th>Open ports</th><th>Web / shares</th><th>Comment</th></tr></thead><tbody>");
-        foreach (var h in hosts)
-        {
-            sb.Append($"<tr class=\"{(h.IsAlive ? "" : "dead")}\"><td class=\"mono\">{E(h.Ip)}</td><td>{E(h.Name)}{(h.IsNew ? " <span class=\"new\">NEW</span>" : "")}</td>");
-            sb.Append($"<td>{E(h.DeviceTypeName)}</td><td class=\"mono\">{E(h.Mac)}</td><td>{E(h.Vendor)}</td><td>{E(h.PingText)}</td>");
-            sb.Append($"<td>{E(string.Join(", ", h.OpenPorts.Select(h.PortText)))}</td><td>{E(string.Join(" · ", new[] { h.WebText, h.SharesText }.Where(s => s.Length > 0)))}</td><td>{E(h.Comment)}</td></tr>");
-        }
-        sb.Append("</tbody></table><footer>Made with D.Orlo's Multi-Net Scanner</footer></body></html>");
-        return sb.ToString();
-    }
 }
 
 /// <summary>A saved scan (.mnscan): reopen it later or compare against it.</summary>
