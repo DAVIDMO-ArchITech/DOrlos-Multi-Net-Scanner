@@ -272,7 +272,7 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="App Intelligence Detection" Width="230" CanUserSort="False">
+                    <DataGridTemplateColumn x:Name="AppIdCol" Header="App Intelligence Detection" Width="90" CanUserSort="False">
                         <!-- The full name when it fits, App.I.D. when the column is narrowed -->
                         <DataGridTemplateColumn.HeaderTemplate>
                             <DataTemplate><v:FitLabel Full="{Binding}" Short="App.I.D." ToolTip="App Intelligence Detection: what the scan checked and confirmed, and warnings"/></DataTemplate>
@@ -329,7 +329,16 @@
                     <DataGridTextColumn Header="Maker" Binding="{Binding Vendor}" Width="200"/>
                     <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="190"/>
                     <DataGridTextColumn Header="MAC address" Binding="{Binding Mac}" Width="170" FontFamily="Cascadia Mono, Consolas"/>
-                    <DataGridTextColumn Header="Switchport" Binding="{Binding LocationText}" Width="200"/>
+                    <DataGridTextColumn x:Name="SwitchportCol" Header="Switchport" Binding="{Binding LocationText}" Width="90">
+                        <!-- Sized to the switch and port; a longer note after it ends in … and shows whole on hover -->
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                <Setter Property="ToolTip" Value="{Binding LocationText}"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
                     <DataGridTextColumn Header="VLAN" Binding="{Binding VlanText}" Width="64" SortMemberPath="Vlan"/>
                     <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="170"/>
                     <DataGridTextColumn Header="Ping" Binding="{Binding PingText}" Width="64" SortMemberPath="PingMs"/>
