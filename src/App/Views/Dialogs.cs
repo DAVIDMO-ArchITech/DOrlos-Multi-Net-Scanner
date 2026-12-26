@@ -190,7 +190,7 @@ public static class ColumnPicker
             label.Inlines.Add(new System.Windows.Documents.Run(name));
             if (defaults.Contains(name))
             {
-                var tag = new System.Windows.Documents.Run("  usual") { FontSize = 11 };
+                var tag = new System.Windows.Documents.Run("  default") { FontSize = 11 };
                 tag.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
                 label.Inlines.Add(tag);
             }
@@ -218,7 +218,7 @@ public static class ColumnPicker
         var bottom = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
         DockPanel.SetDock(confirm, Dock.Right);
         bottom.Children.Add(confirm);
-        foreach (var b in new[] { Set("Usual columns", defaults.Contains), Set("All", _ => true), Set("None", _ => false) }) bottom.Children.Add(b);
+        foreach (var b in new[] { Set("Default Columns", defaults.Contains), Set("All", _ => true), Set("None", _ => false) }) bottom.Children.Add(b);
         root.Children.Add(bottom);
         Count();
 
@@ -338,18 +338,19 @@ public static class ExportFormatDialog
         }
 
         // ── The data: which columns go in ──
-        var dataRow = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
-        var columnsButton = DialogUi.Secondary("Column Selection Tool");
-        columnsButton.Margin = new Thickness(12, 0, 0, 0);
+        var dataRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+        var columnsButton = DialogUi.Primary("Column Selection Tool", isDefault: false);
+        columnsButton.Margin = new Thickness(32, 0, 0, 0);
+        columnsButton.FontSize = 15;
+        columnsButton.Padding = new Thickness(20, 8, 20, 8);
         columnsButton.VerticalAlignment = VerticalAlignment.Center;
         columnsButton.ToolTip = "Choose the columns for CSV, Excel, Word, HTML, TSV and XML";
         columnsButton.Click += (_, _) => ColumnPicker.Show(columnsButton, deviceCount, _ => Changed(), PlacementMode.Bottom).Closed += (_, _) => Changed();
-        DockPanel.SetDock(columnsButton, Dock.Right);
-        dataRow.Children.Add(columnsButton);
         var dataText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         dataText.Children.Add(DialogUi.Text("Select the data you want to export", 14, true));
         dataText.Children.Add(colsNote);
         dataRow.Children.Add(dataText);
+        dataRow.Children.Add(columnsButton);
         root.Children.Add(dataRow);
         var formatsText = DialogUi.Text("Select your preferred output formats below, multiple selections are permitted", 14, true);
         formatsText.Margin = new Thickness(0, 18, 0, 0);
