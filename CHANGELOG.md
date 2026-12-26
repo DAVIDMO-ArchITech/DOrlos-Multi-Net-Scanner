@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.38 (2026-12-26)
+
+- **Column Selection Tool stands out.** In Export Options it now sits right after "Select the data you want to export" instead of at the far right, a little bigger and in the blue of the Export button.
+- **Default Columns.** The column picker's first button reads Default Columns (was Usual columns), and the columns it ticks are tagged "default" (was "usual").
+
 ## 2.0.37 (2026-12-26)
 
 - **The HTML report's inventory shows the columns you picked.** Column Selection Tool now decides the table's columns as well as each device's details; with many columns the table scrolls sideways. The vendor shows under the name only when Vendor is picked but has no column of its own. App Intelligence Detection is headed App.I.D. and shows its tags as badges, with CONFLICT and CHECK in red.
