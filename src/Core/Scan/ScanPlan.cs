@@ -17,6 +17,11 @@ public sealed class ScanPlan
     public string Adapter { get; set; } = "";
     /// <summary>The name follows the adapter (set by the app, not typed by the user).</summary>
     public bool AutoName { get; set; }
+    /// <summary>Timed scan: after a full scan finishes, scan again every <see cref="RepeatMinutes"/> minutes while the app is open.</summary>
+    public bool RepeatScan { get; set; }
+    /// <summary>Minutes between timed scans, 5 to 90 (15 by default).</summary>
+    public int RepeatMinutes { get; set; } = 15;
+    public const int MinRepeatMinutes = 5, MaxRepeatMinutes = 90;
     /// <summary>Whether the plan's card is open on the Scan page.</summary>
     public bool Expanded { get; set; } = true;
 

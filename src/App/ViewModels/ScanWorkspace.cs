@@ -86,6 +86,7 @@ public sealed partial class ScanWorkspace : ObservableObject
         if (tab.IsFirst || tab.IsScanning || !Tabs.Contains(tab)) return false;
         int i = Tabs.IndexOf(tab);
         if (Current == tab) Current = Tabs[Math.Max(0, i - 1)];
+        tab.CancelRepeat();
         Tabs.Remove(tab);
         return true;
     }

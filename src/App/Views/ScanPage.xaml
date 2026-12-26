@@ -45,9 +45,33 @@
                                   ToolTip="When ticked, pressing Scan here starts every scan plan tab at the same time, and Stop here stops them all. Each tab keeps its own results."/>
                         <TextBlock Text="{Binding TargetsInfo}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <TextBox x:Name="TargetsBox" Text="{Binding Targets, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
-                             FontFamily="Cascadia Mono, Consolas" FontSize="13" MinHeight="62" MaxHeight="120" VerticalScrollBarVisibility="Auto"
-                             IsEnabled="{Binding IsIdle}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TargetsBox" Text="{Binding Targets, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 FontFamily="Cascadia Mono, Consolas" FontSize="13" MinHeight="62" MaxHeight="120" VerticalScrollBarVisibility="Auto"
+                                 IsEnabled="{Binding IsIdle}"/>
+                        <!-- Timed scan: a full scan again every N minutes while the app is open (NEW badges and the doorbell work each time) -->
+                        <StackPanel Grid.Column="1" Width="250" Margin="14,0,0,0" VerticalAlignment="Center"
+                                    ToolTip="After a scan finishes, scan the same networks again every few minutes while the app is open. Each one is a full scan: new devices get a NEW badge, and the doorbell rings if the app is in the background.">
+                            <CheckBox Content="Timed scan: scan again every" IsChecked="{Binding RepeatScan}" Padding="6,0,0,0" MinHeight="0"/>
+                            <Grid Margin="0,6,0,0" IsEnabled="{Binding RepeatScan}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Slider Minimum="5" Maximum="90" Value="{Binding RepeatMinutes}" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        SmallChange="1" LargeChange="5" VerticalAlignment="Center"/>
+                                <TextBox Grid.Column="1" Width="40" Margin="8,0,0,0" MaxLength="2" TextAlignment="Right"
+                                         Text="{Binding RepeatMinutes, UpdateSourceTrigger=LostFocus}" ToolTip="Minutes between scans, 5 to 90"/>
+                                <TextBlock Grid.Column="2" Text="min" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock Text="{Binding RepeatText}" Style="{StaticResource Muted}" Margin="0,4,0,0" FontSize="11"/>
+                        </StackPanel>
+                    </Grid>
                 </DockPanel>
 
                 <StackPanel Grid.Column="1" Width="300">
@@ -239,21 +263,18 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="IP address" Width="128" SortMemberPath="SortKey">
+                    <DataGridTemplateColumn Header="Device type" Width="170" SortMemberPath="DeviceTypeName">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Ip}" FontFamily="Cascadia Mono, Consolas"/>
-                                    <Border Background="{StaticResource NewBrush}" CornerRadius="3" Padding="4,0" Margin="6,0,0,0"
-                                            Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}" ToolTip="Never seen on this network before">
-                                        <TextBlock Text="NEW" FontSize="9" FontWeight="Bold" Foreground="Black"/>
-                                    </Border>
-                                </StackPanel>
+                                <TextBlock Text="{Binding DeviceTypeName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.ToolTip>
+                                        <TextBlock><Run Text="{Binding DeviceConfidence, Mode=OneWay}"/><Run Text=" confidence: "/><Run Text="{Binding DeviceReason, Mode=OneWay}"/></TextBlock>
+                                    </TextBlock.ToolTip>
+                                </TextBlock>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="190"/>
-                    <DataGridTemplateColumn Header="Status" Width="150" CanUserSort="False">
+                    <DataGridTemplateColumn Header="App Intelli" Width="230" CanUserSort="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ItemsControl ItemsSource="{Binding Badges}" VerticalAlignment="Center" Focusable="False">
@@ -290,22 +311,25 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="Device type" Width="170" SortMemberPath="DeviceTypeName">
+                    <DataGridTemplateColumn Header="IP address" Width="128" SortMemberPath="SortKey">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding DeviceTypeName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                                    <TextBlock.ToolTip>
-                                        <TextBlock><Run Text="{Binding DeviceConfidence, Mode=OneWay}"/><Run Text=" confidence: "/><Run Text="{Binding DeviceReason, Mode=OneWay}"/></TextBlock>
-                                    </TextBlock.ToolTip>
-                                </TextBlock>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Ip}" FontFamily="Cascadia Mono, Consolas"/>
+                                    <Border Background="{StaticResource NewBrush}" CornerRadius="3" Padding="4,0" Margin="6,0,0,0"
+                                            Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}" ToolTip="Never seen on this network before">
+                                        <TextBlock Text="NEW" FontSize="9" FontWeight="Bold" Foreground="Black"/>
+                                    </Border>
+                                </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="MAC address" Binding="{Binding Mac}" Width="170" FontFamily="Cascadia Mono, Consolas"/>
                     <DataGridTextColumn Header="Maker" Binding="{Binding Vendor}" Width="200"/>
-                    <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="170"/>
-                    <DataGridTextColumn Header="Switch port" Binding="{Binding LocationText}" Width="200"/>
+                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="190"/>
+                    <DataGridTextColumn Header="MAC address" Binding="{Binding Mac}" Width="170" FontFamily="Cascadia Mono, Consolas"/>
+                    <DataGridTextColumn Header="Switchport" Binding="{Binding LocationText}" Width="200"/>
                     <DataGridTextColumn Header="VLAN" Binding="{Binding VlanText}" Width="64" SortMemberPath="Vlan"/>
+                    <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="170"/>
                     <DataGridTextColumn Header="Ping" Binding="{Binding PingText}" Width="64" SortMemberPath="PingMs"/>
                     <DataGridTextColumn Header="TTL" Binding="{Binding Ttl}" Width="50"/>
                     <DataGridTextColumn Header="OS" Binding="{Binding OsGuess}" Width="140"/>
