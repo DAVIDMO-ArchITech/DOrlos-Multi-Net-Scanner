@@ -9,7 +9,17 @@ public enum BlockKind
     Heading, Text, Numbers, Chart, AddressMap, Connections, WorthALook, Devices, About, PageBreak,
     /// <summary>How the scan works: the ways devices are asked and the size of the databases behind it.</summary>
     Engine,
+    /// <summary>The settings worth checking, said in a sentence or two, pointing to their page.</summary>
+    Review,
+    /// <summary>How many devices have no open ports, one, a few or many, as one bar across the network.</summary>
+    PortSpread,
+    /// <summary>The devices with the most open ports, each linked to its row in the device list.</summary>
+    TopDevices,
 }
+
+/// <summary>How the whole report looks. Classic: a cover page and cards. Modern: a navy band on page one, big page
+/// titles and a paged device list.</summary>
+public enum ReportStyle { Classic, Modern }
 
 /// <summary>The prebuilt chart types.</summary>
 public enum ChartKind { Donut, Bars, Meters, Table, Gauge }
@@ -89,6 +99,7 @@ public sealed class ReportDesign
     public string Accent { get; set; } = Charts.Blue;
     public bool A4 { get; set; }
     public bool Cover { get; set; } = true;
+    public ReportStyle Style { get; set; }
     public List<ReportBlock> Blocks { get; set; } = new();
     /// <summary>Built-in designs can't be deleted; editing one saves a copy.</summary>
     public bool BuiltIn { get; set; }
@@ -137,26 +148,30 @@ public sealed class ReportDesign
     // ── The designs that come with the app ────────────────────────────────────
 
     /// <summary>
-    /// The default: a short report with what most people want from a scan, the cover and three pages for a typical
-    /// office or home network (the device table grows with the number of devices).
+    /// The default, in the Modern look: page one has the navy band with the counts, the device mix and the review notes;
+    /// page two the open ports across the network; page three the settings to review, printer supplies and how the scan
+    /// works; then the device list, nine devices a page, so it grows with the network and every page stays readable.
     /// </summary>
     public static ReportDesign Standard() => new()
     {
-        Name = "Standard report", BuiltIn = true,
+        Name = "Standard report", BuiltIn = true, Style = ReportStyle.Modern,
         Blocks =
         [
-            new() { Kind = BlockKind.Heading, Title = "At a glance" },
             new() { Kind = BlockKind.Numbers },
-            ReportBlock.Chart_(DataSource.DeviceTypes, ChartKind.Donut, "What's on the network"),
-            ReportBlock.Chart_(DataSource.SubnetUsage, ChartKind.Gauge, "How full each network is"),
-            ReportBlock.Chart_(DataSource.Services, ChartKind.Bars, "Services in use (devices per port)", top: 8),
-            ReportBlock.Chart_(DataSource.ChecksAnswered, ChartKind.Bars, "Devices that answered each check", top: 8),
-            ReportBlock.Chart_(DataSource.IdentificationDepth, ChartKind.Donut, "How well each device is known"),
-            ReportBlock.Chart_(DataSource.Makers, ChartKind.Bars, "Makers", top: 6),
-            new() { Kind = BlockKind.Engine, Title = "How this scan works" },
-            ReportBlock.Chart_(DataSource.PrinterSupplies, ChartKind.Gauge, "Printer and copier supplies", half: false),
-            new() { Kind = BlockKind.WorthALook, Title = "Worth a look" },
-            new() { Kind = BlockKind.Devices, Title = "Devices", Evidence = false, Compact = true },
+            ReportBlock.Chart_(DataSource.DeviceTypes, ChartKind.Bars, "Device mix", top: 7),
+            ReportBlock.Chart_(DataSource.IdentificationDepth, ChartKind.Donut, "Identification detail"),
+            new() { Kind = BlockKind.Review, Title = "Review notes" },
+            new() { Kind = BlockKind.PageBreak },
+            new() { Kind = BlockKind.PortSpread, Title = "Open ports across the network" },
+            ReportBlock.Chart_(DataSource.Services, ChartKind.Bars, "Most common ports", half: false, top: 10),
+            new() { Kind = BlockKind.TopDevices, Title = "Devices with the most open ports", Top = 5 },
+            new() { Kind = BlockKind.PageBreak },
+            new() { Kind = BlockKind.WorthALook, Title = "Settings to review" },
+            ReportBlock.Chart_(DataSource.PrinterSupplies, ChartKind.Gauge, "Printer supplies", half: false),
+            new() { Kind = BlockKind.Engine, Title = "Scan method" },
+            new() { Kind = BlockKind.PageBreak },
+            new() { Kind = BlockKind.Devices, Title = "Device inventory", Evidence = false, Compact = true },
+            ReportBlock.Chart_(DataSource.ChecksAnswered, ChartKind.Bars, "Discovery responses", half: false, top: 8),
         ],
     };
 
@@ -218,7 +233,8 @@ public static class Names
         BlockKind.Heading => "Heading", BlockKind.Text => "Text", BlockKind.Numbers => "Headline numbers", BlockKind.Chart => "Chart",
         BlockKind.AddressMap => "Address map", BlockKind.Connections => "How it's connected", BlockKind.WorthALook => "Worth a look",
         BlockKind.Devices => "Device list", BlockKind.About => "About this report", BlockKind.PageBreak => "Page break",
-        BlockKind.Engine => "How this scan works", _ => k.ToString(),
+        BlockKind.Engine => "How this scan works", BlockKind.Review => "Review notes", BlockKind.PortSpread => "Open ports spread",
+        BlockKind.TopDevices => "Most open ports", _ => k.ToString(),
     };
 
     public static string Chart(ChartKind c) => c switch

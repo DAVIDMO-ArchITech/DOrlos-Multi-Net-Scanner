@@ -8,7 +8,7 @@ namespace MultiNetScanner.Core;
 /// Draws a <see cref="ReportDesign"/> as a PDF: its pieces in order, two half-width pieces side by side, charts from
 /// the chosen data source. Built from the scan results alone, offline.
 /// </summary>
-public static class ScanReport
+public static partial class ScanReport
 {
     private const string Dark = "#111827", Ink = Charts.Ink, Ink2 = Charts.Ink2, Rule = "#e6e6e6", Soft = "#f5f7fa";
     private const string Mono = "Consolas";
@@ -64,6 +64,7 @@ public static class ScanReport
         foreach (var h in live.Where(h => h.Evidence.Count == 0)) h.Evidence = EvidenceBuilder.Build(h);
         var m = new Model(live);
         var logo = d.ShownLogo;
+        if (d.Style == ReportStyle.Modern) return DrawModern(d, title, logo, m);
 
         return Document.Create(doc =>
         {
@@ -674,7 +675,7 @@ public static class ScanReport
 
     // ── The numbers behind the report ─────────────────────────────────────────
 
-    internal sealed record Finding(string Title, string Why, bool Check, List<HostResult> Hosts);
+    internal sealed record Finding(string Title, string Why, bool Check, List<HostResult> Hosts, string Key = "");
     internal sealed record Subnet(string Label, long? Size, int Live);
     /// <summary>One chart row: a count (Max = the whole it's part of) or a level in percent.</summary>
     internal sealed record Row(string Label, double Value, double Max = 0, string? Note = null);
@@ -770,23 +771,24 @@ public static class ScanReport
         private static List<Finding> BuildFindings(List<HostResult> hosts)
         {
             var list = new List<Finding>();
+            string key = "";
             void Add(string title, string why, bool check, IEnumerable<HostResult> who)
             {
                 var l = who.ToList();
-                if (l.Count > 0) list.Add(new Finding(title, why, check, l));
+                if (l.Count > 0) list.Add(new Finding(title, why, check, l, key));
             }
-            Add("Address conflict or a second router", "Two devices claimed the same address, or something else answered for the router.", true, hosts.Where(h => h.IpConflict != null));
-            Add("Telnet is open", "Telnet sends passwords as plain text; SSH does the same job safely.", true, hosts.Where(h => h.OpenPorts.Contains(23)));
-            Add("FTP is open", "FTP logins travel as plain text.", false, hosts.Where(h => h.OpenPorts.Contains(21)));
-            Add("Answers SNMP v1/v2c", "Community strings travel as plain text; SNMPv3 encrypts them.", false, hosts.Where(h => h.SnmpAccess is { } a && !a.StartsWith("v3", StringComparison.OrdinalIgnoreCase)));
-            Add("Admin page without HTTPS", "The device's web page answers on HTTP only, so its login isn't encrypted.", false,
+            key = "conflict"; Add("Address conflict or a second router", "Two devices claimed the same address, or something else answered for the router.", true, hosts.Where(h => h.IpConflict != null));
+            key = "telnet"; Add("Telnet is open", "Telnet sends passwords as plain text; SSH does the same job safely.", true, hosts.Where(h => h.OpenPorts.Contains(23)));
+            key = "ftp"; Add("FTP is open", "FTP logins travel as plain text.", false, hosts.Where(h => h.OpenPorts.Contains(21)));
+            key = "snmp"; Add("Answers SNMP v1/v2c", "Community strings travel as plain text; SNMPv3 encrypts them.", false, hosts.Where(h => h.SnmpAccess is { } a && !a.StartsWith("v3", StringComparison.OrdinalIgnoreCase)));
+            key = "http"; Add("Admin page without HTTPS", "The device's web page answers on HTTP only, so its login isn't encrypted.", false,
                 hosts.Where(h => h.DeviceType is DeviceType.Router or DeviceType.Firewall or DeviceType.NetworkEquipment or DeviceType.Printer or DeviceType.SecurityCamera or DeviceType.Nvr
                                  && h.OpenPorts.Contains(80) && !h.OpenPorts.Contains(443)));
-            Add("Remote desktop reachable", "RDP or VNC answers; fine when intended, worth knowing when not.", false, hosts.Where(h => !h.IsThisPc && (h.OpenPorts.Contains(3389) || h.OpenPorts.Contains(5900))));
-            Add("Shared folders visible", "Folders anyone on the network can list.", false, hosts.Where(h => !h.IsThisPc && h.Shares.Count > 0));
-            Add("Router lets devices open ports (UPnP)", "Apps can open ports in the router on their own.", false, hosts.Where(h => h.IsGateway && h.Upnp?.DeviceType?.Contains("InternetGatewayDevice", StringComparison.OrdinalIgnoreCase) == true));
-            Add("Imported report disagrees", "Another tool's report says something different about these devices.", false, hosts.Where(h => h.Conflict != null));
-            Add(NewTitle, "Never seen by this PC before this scan.", false, hosts.Where(h => h.IsNew));
+            key = "remote"; Add("Remote desktop reachable", "RDP or VNC answers; fine when intended, worth knowing when not.", false, hosts.Where(h => !h.IsThisPc && (h.OpenPorts.Contains(3389) || h.OpenPorts.Contains(5900))));
+            key = "shares"; Add("Shared folders visible", "Folders anyone on the network can list.", false, hosts.Where(h => !h.IsThisPc && h.Shares.Count > 0));
+            key = "upnp"; Add("Router lets devices open ports (UPnP)", "Apps can open ports in the router on their own.", false, hosts.Where(h => h.IsGateway && h.Upnp?.DeviceType?.Contains("InternetGatewayDevice", StringComparison.OrdinalIgnoreCase) == true));
+            key = "imported"; Add("Imported report disagrees", "Another tool's report says something different about these devices.", false, hosts.Where(h => h.Conflict != null));
+            key = "new"; Add(NewTitle, "Never seen by this PC before this scan.", false, hosts.Where(h => h.IsNew));
             return list;
         }
     }

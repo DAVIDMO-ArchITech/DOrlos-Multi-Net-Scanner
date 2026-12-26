@@ -225,6 +225,9 @@ public sealed partial class ReportDesigner : Window
         new("Device list", "\uE8FD", "Every device: a short table, or a card each with its details.", () => new ReportBlock { Kind = BlockKind.Devices, Title = "Device inventory" }),
         new("About", "\uE946", "One paragraph on how the report was made.", () => new ReportBlock { Kind = BlockKind.About, Title = "About this report" }),
         new("How it works", "\uE9F5", "The ways devices were asked and the size of the MAC, device and port databases behind the answers.", () => new ReportBlock { Kind = BlockKind.Engine, Title = "How this scan works" }),
+        new("Review notes", "\uE8BD", "The settings worth checking, said in a sentence or two, with the page they're on.", () => new ReportBlock { Kind = BlockKind.Review, Title = "Review notes" }),
+        new("Open ports spread", "\uE9D9", "One bar splitting the devices by how many ports they have open: none, one, a few, many.", () => new ReportBlock { Kind = BlockKind.PortSpread, Title = "Open ports across the network" }),
+        new("Most open ports", "\uE8CB", "The devices with the most open ports, each linked to its row in the device list.", () => new ReportBlock { Kind = BlockKind.TopDevices, Title = "Devices with the most open ports", Top = 5 }),
         new("Page break", "\uE7C3", "Starts a new page here.", () => new ReportBlock { Kind = BlockKind.PageBreak }),
     ];
 
@@ -563,7 +566,7 @@ public sealed partial class ReportDesigner : Window
     {
         BlockKind.Heading => "A section title, with optional text under it.",
         BlockKind.Text => "Your own words: a summary, notes, next steps.",
-        BlockKind.Numbers => "Five counts from the scan: live devices, identified, exact models, new, findings.",
+        BlockKind.Numbers => "Headline counts: how full the networks are, new devices, open ports and review notes (Modern); live, identified, exact models, new and findings (Classic).",
         BlockKind.Chart => "A chart of one thing the scan found. Pick what it shows and how it's drawn.",
         BlockKind.AddressMap => "Every address of each /24, showing which answered and what kind of device each is.",
         BlockKind.Connections => "Routers, switches and the kinds of devices behind each.",
@@ -572,6 +575,9 @@ public sealed partial class ReportDesigner : Window
         BlockKind.About => "One paragraph on how the report was made.",
         BlockKind.Engine => "The ways devices were asked, and the size of the MAC, device and port databases behind the answers.",
         BlockKind.PageBreak => "Starts a new page here.",
+        BlockKind.Review => "The settings worth checking, said in a sentence or two, with the page they're on.",
+        BlockKind.PortSpread => "How many devices have no open ports, one, a few or many, as one bar across the network.",
+        BlockKind.TopDevices => "The devices with the most open ports, each linked to its row in the device list.",
         _ => "",
     };
 
@@ -769,6 +775,13 @@ public sealed partial class ReportDesigner : Window
     private void ReportSettings()
     {
         var d = _design;
+        Add(PageKit.Label("Look"));
+        var look = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10),
+            ToolTip = "Modern: a navy band on page one, big page titles, a paged device list. Classic: a cover page and cards." };
+        look.Items.Add("Modern"); look.Items.Add("Classic");
+        look.SelectedIndex = d.Style == ReportStyle.Modern ? 0 : 1;
+        look.SelectionChanged += (_, _) => Change(x => x.Style = look.SelectedIndex == 0 ? ReportStyle.Modern : ReportStyle.Classic, structural: true);
+        Add(look);
         Add(PageKit.Label("Paper"));
         var paper = new ComboBox { Width = 160, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10) };
         paper.Items.Add("Letter"); paper.Items.Add("A4");
@@ -1569,6 +1582,9 @@ public sealed partial class ReportDesigner : Window
         BlockKind.Devices => "\uE8FD",
         BlockKind.About => "\uE946",
         BlockKind.Engine => "\uE9F5",
+        BlockKind.Review => "\uE8BD",
+        BlockKind.PortSpread => "\uE9D9",
+        BlockKind.TopDevices => "\uE8CB",
         _ => "\uE7C3",
     };
 
