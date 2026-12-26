@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.20 (2026-12-26)
+
+- **Settings shows the right file name.** Under "Where settings, device history and report designs are saved", the choice to keep settings in one file beside the app read "DOrlosNetScan_Settings.json": Windows took the first underscore as a keyboard shortcut and hid it. It now reads DOrlos_NetScan_Settings.json, the name the app really looks for.
+
 ## 2.0.19 (2026-12-26)
 
 - **"Why we think so" agrees with the answer.** A gateway that says it is a firewall counts its router clues as firewall clues, and a recorder from a camera maker counts its camera clues as recorder clues. The details panel still offered those as "Could also be: Router / Gateway" or "Could also be: Security Camera", and left them out of the reasons. They are now listed as reasons, and "Could also be" only names a type that really came close. The report's "Why we think so" uses the same reasons.
