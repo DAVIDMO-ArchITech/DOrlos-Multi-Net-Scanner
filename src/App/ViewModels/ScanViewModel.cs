@@ -18,7 +18,7 @@ public sealed partial class TypeChip : ObservableObject
 }
 
 /// <summary>
-/// One Set Filters rule: a column, some text, and whether to show only the devices whose column holds it or to hide them.
+/// One Custom Filters rule: a column, some text, and whether to show only the devices whose column holds it or to hide them.
 /// Every rule must match for a device to be shown.
 /// </summary>
 public sealed partial class ColumnFilter : ObservableObject
@@ -71,7 +71,7 @@ public sealed partial class ScanViewModel : ObservableObject
     public ICollectionView View { get; }
     public ObservableCollection<TypeChip> TypeChips { get; } = new();
 
-    /// <summary>The columns Set Filters can look in, named as in the device list.</summary>
+    /// <summary>The columns Custom Filters can look in, named as in the device list.</summary>
     public static readonly (string Header, Func<HostResult, string?> Value)[] FilterColumns =
     [
         ("Device type", h => h.DeviceTypeName), ("App Intelli", h => string.Join(" ", h.Badges.Select(b => b.Text))), ("IP address", h => h.Ip),
@@ -81,11 +81,11 @@ public sealed partial class ScanViewModel : ObservableObject
         ("Found by", h => h.FoundByText), ("Comment", h => h.Comment),
     ];
 
-    /// <summary>Set Filters: every rule must match. Rules with no text are ignored until something is typed.</summary>
+    /// <summary>Custom Filters: every rule must match. Rules with no text are ignored until something is typed.</summary>
     public ObservableCollection<ColumnFilter> Filters { get; } = new();
-    /// <summary>How many categories are ticked, for the Select Categories button ("" when none).</summary>
+    /// <summary>How many categories are ticked, for the Device Categories button ("" when none).</summary>
     [ObservableProperty] private string _categoriesCount = "";
-    /// <summary>How many filters are in use, for the Set Filters button ("" when none).</summary>
+    /// <summary>How many filters are in use, for the Custom Filters button ("" when none).</summary>
     [ObservableProperty] private string _filtersCount = "";
 
     public ColumnFilter AddFilter(string column = "Name")

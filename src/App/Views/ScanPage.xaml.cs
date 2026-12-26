@@ -389,9 +389,9 @@ public partial class ScanPage : UserControl
         menu.IsOpen = true;
     }
 
-    // ── Select Categories and Set Filters ─────────────────────────────────────
+    // ── Device Categories and Custom Filters ─────────────────────────────────────
 
-    /// <summary>Select Categories: the kinds of device found, with their counts; tick one or more to show only those.</summary>
+    /// <summary>Device Categories: the kinds of device found, with their counts; tick one or more to show only those.</summary>
     private void Categories_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = CategoriesButton, Placement = PlacementMode.Bottom };
@@ -419,7 +419,7 @@ public partial class ScanPage : UserControl
 
     private Popup? _filtersPopup;
 
-    /// <summary>Set Filters: rules of column + text + show only / don't show. Every rule must match.</summary>
+    /// <summary>Custom Filters: rules of column + text + show only / don't show. Every rule must match.</summary>
     private void Filters_Click(object sender, RoutedEventArgs e)
     {
         if (_vm.Filters.Count == 0) _vm.AddFilter();
@@ -447,7 +447,7 @@ public partial class ScanPage : UserControl
             }
         }
         Build();
-        var title = new TextBlock { Text = "Set Filters", FontSize = 15, FontWeight = FontWeights.SemiBold };
+        var title = new TextBlock { Text = "Custom Filters", FontSize = 15, FontWeight = FontWeights.SemiBold };
         var note = new TextBlock { Text = "Pick a column, then type what to show or hide. Part of a word is enough: \"cam park\" finds cam-parking. Every filter must match.", FontSize = 12, Margin = new Thickness(0, 2, 0, 12), TextWrapping = TextWrapping.Wrap };
         note.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         var add = new Button { Content = "+ Add a filter" };

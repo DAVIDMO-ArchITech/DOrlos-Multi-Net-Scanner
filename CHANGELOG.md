@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.25 (2026-12-26)
+
+- **Toolbar buttons have their official names and order:** Device Categories, Toggle Columns, Custom Filters, then Clear Results. The columns button (which was only an icon) now says Toggle Columns. When the window is narrow, the search box gets smaller first, so every view and button stays readable (the New Since Scan count was cut off).
+- **"OK" in App Intelli tags is amber**, the same colour as the New Since Scan count: GATEWAY OK, SNMP OK, SWITCHPORT OK and the rest.
+- **Timed scan lines up with the Scan button.** The slider now sits level with the Scan button's bottom edge, and the "Next scan in …" countdown shows under the networks box.
+
 ## 2.0.24 (2026-12-26)
 
 - **A bigger results list.** The type chips and the row of export buttons above the device list are gone, so the list starts higher and shows more devices. The summary line ("33 live · 33 identified · …") now has its numbers in colour and its warnings in amber.
