@@ -126,7 +126,7 @@ public sealed class HostResult : INotifyPropertyChanged
     public string PortText(int port) => PortDatabase.Shared.Describe(port, DeviceType, Maker);
     [JsonIgnore] public string Model => FirstOf(SnmpIdentity is { Match: SnmpMatch.Model } exact ? exact.DisplayName : null, Printer?.Model,
         SnmpIdentity is { Match: >= SnmpMatch.Family } id ? id.DisplayName : null, Discovery.Select(d => d.MakerModel).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)), UpnpModel, SnmpModel) ?? "";
-    /// <summary>Small status tags for the results list (the App Intelli column). Warn badges flag something worth a look;
+    /// <summary>Small status tags for the results list (the App Intelligence Detection column, App.I.D. when narrow). Warn badges flag something worth a look;
     /// the others confirm something the scan checked, so they read "… OK".</summary>
     [JsonIgnore] public IReadOnlyList<HostBadge> Badges
     {

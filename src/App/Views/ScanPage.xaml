@@ -272,7 +272,11 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="App Intelli" Width="230" CanUserSort="False">
+                    <DataGridTemplateColumn Header="App Intelligence Detection" Width="230" CanUserSort="False">
+                        <!-- The full name when it fits, App.I.D. when the column is narrowed -->
+                        <DataGridTemplateColumn.HeaderTemplate>
+                            <DataTemplate><v:FitLabel Full="{Binding}" Short="App.I.D." ToolTip="App Intelligence Detection: what the scan checked and confirmed, and warnings"/></DataTemplate>
+                        </DataGridTemplateColumn.HeaderTemplate>
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ItemsControl ItemsSource="{Binding Badges}" VerticalAlignment="Center" Focusable="False">

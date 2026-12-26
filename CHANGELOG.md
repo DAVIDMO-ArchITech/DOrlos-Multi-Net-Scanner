@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.29 (2026-12-26)
+
+- **App Intelli is now App Intelligence Detection (App.I.D.).** The column shows its full name, and "App.I.D." when it is narrowed or the window is small. Columns hidden under the old name stay hidden.
+- **App Intelligence Detection in exports.** It is a new export column, ticked by default after Device type, listing the tags (GATEWAY OK, SWITCHPORT OK, CONFLICT…). In the HTML report it has its own App.I.D. column with the tags drawn as in the app.
+
 ## 2.0.28 (2026-12-26)
 
 - **A new HTML report.** The web page export was a plain table. It is now one self-contained page that opens in any browser, works offline and can be emailed: the networks and date, the headline numbers (live, identified, exact model, new, worth a look), a chip for each device category to filter by (more than one at a time), and a search box that works like Custom Filters (part of a word, any order). The table has the columns you picked, every one sortable, with IP and MAC addresses on one line, ports as small tags, and the App Intelli and NEW tags under each name. Click a row for everything known about that device, including its ports by name. The "Worth a look" findings from the PDF report follow the table, each device a link to its row. It follows the system's dark or light theme and prints in light. Without scripts (an email preview) it is still a readable table.
