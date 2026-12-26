@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.42 (2026-12-26)
+
+- The column picker's Default, All and None buttons are plain again: the accent tint made them look switched on.
+
 ## 2.0.41 (2026-12-26)
 
 - **Clearer column picker text.** Under Default / All / None it now reads "21 columns ticked" (the number in the accent colour, like the main window's summary line), then "Check or uncheck the data columns you want to include in or leave out of your reports and exports." and "Your data column selections are remembered between sessions."
