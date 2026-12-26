@@ -291,7 +291,7 @@
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Border.Style>
-                                                <TextBlock FontSize="9" FontWeight="Bold"><Run Text="{Binding Label, Mode=OneWay}"/><Run Text="{Binding Ok, Mode=OneWay}" Foreground="{StaticResource NewBrush}"/>
+                                                <TextBlock FontSize="9" FontWeight="Bold"><Run Text="{Binding Label, Mode=OneWay}"/><Run Text="{Binding Ok, Mode=OneWay}" Foreground="White"/>
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>

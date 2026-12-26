@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.26 (2026-12-26)
+
+- **"OK" in App Intelli tags is white** (it was amber in 2.0.25), so GATEWAY OK, SNMP OK, SWITCHPORT OK and the rest read as a confirmation, not a warning.
+- **Report Creator opens before a scan.** The left menu's Report Creator (and Ctrl+P) did nothing visible until there were results: it only wrote "Scan first" in the status bar. It now opens on an empty report, so you can set up a design (logo, colours, pieces) first; the preview fills in once there's a scan.
+
 ## 2.0.25 (2026-12-26)
 
 - **Toolbar buttons have their official names and order:** Device Categories, Toggle Columns, Custom Filters, then Clear Results. The columns button (which was only an icon) now says Toggle Columns. When the window is narrow, the search box gets smaller first, so every view and button stays readable (the New Since Scan count was cut off).
