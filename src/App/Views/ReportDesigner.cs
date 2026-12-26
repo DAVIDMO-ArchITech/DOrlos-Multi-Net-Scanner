@@ -102,8 +102,9 @@ public sealed partial class ReportDesigner : Window
 
         // ── Top bar: the design, undo/redo, report settings, Create PDF ──
         var bar = new DockPanel { Margin = new Thickness(16, 12, 16, 10) };
-        var create = DialogUi.Primary("Create PDF…", isDefault: false);
-        create.Click += (_, _) => CreatePdf();
+        var create = DialogUi.Primary("Export Now", isDefault: false);
+        create.ToolTip = "Save this report as PDF (with this design), Word or HTML";
+        create.Click += (_, _) => ExportNow();
         DockPanel.SetDock(create, Dock.Right);
         bar.Children.Add(create);
         foreach (var (name, _) in Zooms) _zoom.Items.Add(name);
@@ -217,7 +218,7 @@ public sealed partial class ReportDesigner : Window
         new("Heading", "\uE8D2", "A section title, with optional text under it.", () => new ReportBlock { Kind = BlockKind.Heading, Title = "New section" }),
         new("Text", "\uE8E4", "Your own words: a summary, notes, next steps.",
             () => new ReportBlock { Kind = BlockKind.Text, Text = "Write anything here. Double-click this text on the page to type over it." }),
-        new("Headline numbers", "\uE8EF", "Five counts in a row: live devices, identified, exact models, new, worth a look.", () => new ReportBlock { Kind = BlockKind.Numbers }),
+        new("Headline numbers", "\uE8EF", "Five counts in a row: live devices, identified, exact models, new, findings.", () => new ReportBlock { Kind = BlockKind.Numbers }),
         new("Address map", "\uF0E2", "Every address of each /24, showing which answered.", () => new ReportBlock { Kind = BlockKind.AddressMap, Title = "Address map" }),
         new("Network map", "\uE968", "Routers, switches and the kinds of devices behind each.", () => new ReportBlock { Kind = BlockKind.Connections, Title = "How it's connected" }),
         new("Worth a look", "\uE7BA", "Things the scan noticed on the way, such as Telnet left open.", () => new ReportBlock { Kind = BlockKind.WorthALook, Title = "Worth a look" }),
@@ -562,7 +563,7 @@ public sealed partial class ReportDesigner : Window
     {
         BlockKind.Heading => "A section title, with optional text under it.",
         BlockKind.Text => "Your own words: a summary, notes, next steps.",
-        BlockKind.Numbers => "Five counts from the scan: live devices, identified, exact models, new, worth a look.",
+        BlockKind.Numbers => "Five counts from the scan: live devices, identified, exact models, new, findings.",
         BlockKind.Chart => "A chart of one thing the scan found. Pick what it shows and how it's drawn.",
         BlockKind.AddressMap => "Every address of each /24, showing which answered and what kind of device each is.",
         BlockKind.Connections => "Routers, switches and the kinds of devices behind each.",
@@ -1386,12 +1387,63 @@ public sealed partial class ReportDesigner : Window
         return list;
     }
 
-    private void CreatePdf()
+    /// <summary>
+    /// Export Now: the export window with only the report formats. The PDF uses this design; Word and HTML are the
+    /// app's own (the columns picked). One kind asks for a file; more ask for a folder and a name, each adding its extension.
+    /// </summary>
+    private void ExportNow()
     {
         EndInline(commit: true);
-        var save = new SaveFileDialog { Filter = "PDF report (*.pdf)|*.pdf", FileName = SafeName($"{_scanTitle} report") + ".pdf" };
-        if (save.ShowDialog(this) != true) return;
-        SaveAndClose(save.FileName, openAfter: true);
+        if (ExportFormatDialog.Ask(this, _hosts.Count, reportsOnly: true) is not { Formats.Count: > 0 } choice) return;
+        var formats = choice.Formats;
+        var settings = AppSettings.Current;
+        var folder = Directory.Exists(settings.LastFolder) ? settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var name = SafeName($"{_scanTitle} report");
+        string dir, stem;
+        if (formats.Count == 1)
+        {
+            var (_, fname, fext) = Exporter.Formats.First(f => f.Format == formats[0]);
+            var dlg = new SaveFileDialog { Title = "Export the report", FileName = name, Filter = $"{fname} (*.{fext})|*.{fext}", DefaultExt = fext, InitialDirectory = folder };
+            if (dlg.ShowDialog(this) != true) return;
+            dir = Path.GetDirectoryName(dlg.FileName) ?? ""; stem = Path.GetFileNameWithoutExtension(dlg.FileName);
+        }
+        else
+        {
+            var dlg = new SaveFileDialog
+            {
+                Title = $"Export the report as {formats.Count} kinds of file: pick a folder and a name (each adds its own extension)",
+                FileName = name, Filter = "Every chosen kind of file|*.*", AddExtension = false, OverwritePrompt = false, InitialDirectory = folder,
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            dir = Path.GetDirectoryName(dlg.FileName) ?? ""; stem = Path.GetFileName(dlg.FileName);
+            var typed = Path.GetExtension(stem).TrimStart('.');
+            if (typed.Length > 0 && Exporter.Formats.Any(f => formats.Contains(f.Format) && f.Ext.Equals(typed, StringComparison.OrdinalIgnoreCase)))
+                stem = Path.GetFileNameWithoutExtension(stem);
+            var existing = formats.Select(f => Path.Combine(dir, $"{stem}.{Exporter.Formats.First(x => x.Format == f).Ext}")).Where(File.Exists).Select(Path.GetFileName).ToList();
+            if (existing.Count > 0 && MessageBox.Show(this, $"These files are already there and will be replaced:\n\n{string.Join("\n", existing)}\n\nReplace them?",
+                    Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        }
+        var written = new List<string>();
+        try
+        {
+            foreach (var f in formats)
+            {
+                var path = Path.Combine(dir, $"{stem}.{Exporter.Formats.First(x => x.Format == f).Ext}");
+                if (f == ExportFormat.Pdf) ScanReport.Write(path, _hosts, _scanTitle, _design);
+                else Exporter.Export(path, _hosts, f, _scanTitle, ColumnPicker.Current);
+                written.Add(path);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Say($"Couldn't save the report: {ex.Message}"); return; }
+        settings.LastFolder = dir; settings.Save();
+        // Done: the designer closes, as Create PDF did, and the report opens (the PDF when there is one).
+        Close();
+        var open = written.FirstOrDefault(p => p.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) ?? written[0];
+        try { Process.Start(new ProcessStartInfo(open) { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(Owner, $"Saved:\n{string.Join("\n", written)}\n\nWindows couldn't open it ({ex.Message}).", App.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
 
     /// <summary>Writes the PDF; when it's saved, the designer closes (its job is done) and the PDF opens.
