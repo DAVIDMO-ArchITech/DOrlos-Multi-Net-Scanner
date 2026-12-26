@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.47 (2026-12-26)
+
+- **A new Standard report, in a new Modern look.** Page one opens with a navy band: what was scanned, how many devices were identified and matched to an exact model, and a ring of the live devices. Under it: how full the networks are, new devices, open ports and review notes, the device mix, how well each device is known, and the review notes in a sentence or two, with the page they're on.
+- **Open ports across the network** (page two) stays the same size on any network: one bar splitting the devices by how many ports they have open (none, 1, 2–3, 4–7, 8+), the ten most common ports, and the five devices with the most open ports, each linking to its row in the device list.
+- **Settings to review**: one card per kind of setting (Telnet, FTP, SNMP v1/v2c, remote desktop, shared folders, UPnP port mapping…) with the devices it was seen on, then each printer's supply levels (and the ones it didn't report), and the scan method: what was gathered and the offline databases it was matched against.
+- **The device list runs nine devices a page**, each with its open ports, the address range in each page's title line and a link back to the port overview, then the discovery responses.
+- Report Creator: a **Look** choice in Report settings (Modern or Classic; your own designs keep the look they had), and three new widgets: Review notes, Open ports spread and Most open ports.
+
 ## 2.0.46 (2026-12-26)
 
 - **The deeper dark reaches the window's edges.** The title bar, menu bar, left menu and the strip behind the scan plan tabs were still Windows' backdrop grey (#202020); in the dark theme they are now near-black (#0C0C0C) like the rest, in every window. Light mode keeps Windows' own colours.

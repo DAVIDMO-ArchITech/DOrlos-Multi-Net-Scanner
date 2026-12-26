@@ -109,6 +109,34 @@ public static class Charts
         return sb.Append("</svg>").ToString();
     }
 
+    /// <summary>
+    /// The Modern report's ring on the navy band: a fine tick circle, then 24 segments, lit for the share given (the
+    /// devices identified), with the count and its label in the middle.
+    /// </summary>
+    public static string Ring(int value, double lit, string label, int size = 200, string on = "#46f0d2", string off = "#1d3a66", string tick = "#2c4a78")
+    {
+        double c = size / 2.0, rOut = size / 2.0 - 2, rTick = rOut - 8, rSeg = size * 0.33, thick = size * 0.075;
+        var sb = new StringBuilder($"<svg xmlns='http://www.w3.org/2000/svg' width='{size}' height='{size}' viewBox='0 0 {size} {size}'>");
+        sb.Append($"<circle cx='{F(c)}' cy='{F(c)}' r='{F(rOut)}' fill='none' stroke='{tick}' stroke-width='1'/>");
+        for (int i = 0; i < 72; i++)
+        {
+            double a = i * Math.PI * 2 / 72, len = i % 6 == 0 ? 10 : 6;
+            sb.Append($"<line x1='{F(c + (rTick - len) * Math.Cos(a))}' y1='{F(c + (rTick - len) * Math.Sin(a))}' x2='{F(c + rTick * Math.Cos(a))}' y2='{F(c + rTick * Math.Sin(a))}' stroke='{tick}' stroke-width='1.2'/>");
+        }
+        int segs = 24, litSegs = (int)Math.Round(Math.Clamp(double.IsFinite(lit) ? lit : 0, 0, 1) * segs);
+        double step = Math.PI * 2 / segs, gap = step * 0.18;
+        string P(double ang, double rad) => $"{F(c + rad * Math.Cos(ang))},{F(c + rad * Math.Sin(ang))}";
+        double r1 = rSeg + thick / 2, r0 = rSeg - thick / 2;
+        for (int i = 0; i < segs; i++)
+        {
+            double a0 = -Math.PI / 2 + i * step + gap / 2, a1 = a0 + step - gap;
+            sb.Append($"<path d='M{P(a0, r1)} A{F(r1)},{F(r1)} 0 0 1 {P(a1, r1)} L{P(a1, r0)} A{F(r0)},{F(r0)} 0 0 0 {P(a0, r0)} Z' fill='{(i < litSegs ? on : off)}'/>");
+        }
+        sb.Append($"<text x='{F(c)}' y='{F(c + size * 0.08)}' text-anchor='middle' font-family='Segoe UI, Arial' font-size='{F(size * 0.24)}' font-weight='700' fill='#ffffff'>{value}</text>");
+        sb.Append($"<text x='{F(c)}' y='{F(c + size * 0.2)}' text-anchor='middle' font-family='Segoe UI, Arial' font-size='{F(size * 0.055)}' font-weight='700' letter-spacing='0.5' fill='{on}'>{E(label)}</text>");
+        return sb.Append("</svg>").ToString();
+    }
+
     /// <summary>A meter: one ratio against its limit, same-ramp track.</summary>
     public static string Meter(double fraction, int width = 220, int height = 8)
     {
