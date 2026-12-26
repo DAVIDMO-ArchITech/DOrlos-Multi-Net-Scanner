@@ -222,8 +222,12 @@ public static class ColumnPicker
             return b;
         }
         var bottom = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
+        // Cancel, Confirm (Cancel on the left, as in Export Options)
+        var cancel = DialogUi.Secondary("Cancel");
         DockPanel.SetDock(confirm, Dock.Right);
+        DockPanel.SetDock(cancel, Dock.Right);
         bottom.Children.Add(confirm);
+        bottom.Children.Add(cancel);
         foreach (var b in new[] { Set("Default", defaults.Contains), Set("All", _ => true), Set("None", _ => false) }) presets.Children.Add(b);
         root.Children.Add(bottom);
         Count();
@@ -254,8 +258,10 @@ public static class ColumnPicker
             popup.IsOpen = false;
             confirmed?.Invoke(Current);
         };
+        // Cancel and Escape drop the changes; clicking away keeps them, as before.
+        cancel.Click += (_, _) => { done = true; popup.IsOpen = false; };
         popup.Closed += (_, _) => { if (!done) Keep(); };
-        card.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) { popup.IsOpen = false; e.Handled = true; } };
+        card.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) { done = true; popup.IsOpen = false; e.Handled = true; } };
         popup.Opened += (_, _) => boxes.FirstOrDefault()?.Focus();
         popup.IsOpen = true;
         return popup;
@@ -459,9 +465,9 @@ public static class ExportFormatDialog
         }
         root.Children.Add(grid);
 
-        // ── Export, Cancel ── (opening straight in Excel is Ctrl+Shift+E on the results)
+        // ── Cancel, Export ── (opening straight in Excel is Ctrl+Shift+E on the results)
         ok.Click += (_, _) => w.DialogResult = true;
-        var buttons = DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true));
+        var buttons = DialogUi.Buttons(DialogUi.Secondary("Cancel", true), ok);
         buttons.Margin = new Thickness(0, 22, 0, 0);
         root.Children.Add(buttons);
         Changed();
