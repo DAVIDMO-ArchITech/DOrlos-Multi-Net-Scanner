@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.27 (2026-12-26)
+
+- **Report Creator: build from the live scan or a saved scan.** A new "Report from" line above the report switches between **Live scan** (the app's results) and **Saved scan**. With Saved scan, **Browse…** picks a .mnscan file, **Load scan** loads it and **Cancel** goes back to the live scan. Before it loads, the app warns that the scan opens in the app too, and says what it replaces: the live devices in the current scan tab are replaced by the ones in the file. If a scan is running, it asks you to stop it first.
+- **Designs and PDFs without a scan.** With no results, the Report Creator opens on an empty report, and designs can be made and saved, and Create PDF works, as with results. The empty report points to Saved scan.
+- **Timed scan is now Recurring Scan.** The option reads "Enable Recurring Scan", with the interval slider under it and "Scanned Time Interval" beneath the slider. The checkbox lines up with Agents and the slider with the Scan button.
+
 ## 2.0.26 (2026-12-26)
 
 - **"OK" in App Intelli tags is white** (it was amber in 2.0.25), so GATEWAY OK, SNMP OK, SWITCHPORT OK and the rest read as a confirmation, not a warning.

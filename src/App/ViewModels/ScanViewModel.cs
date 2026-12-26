@@ -422,7 +422,7 @@ public sealed partial class ScanViewModel : ObservableObject
                  (NewCount > 0 ? $" · {NewCount} new" : "") + (_scanNote is { } note && !note.EndsWith('…') ? " · " + note : "") + (missing > 0 ? $" · {missing} known device{(missing == 1 ? "" : "s")} didn't answer (Tools ▸ Device history)" : "");
         ProgressText = "";
         if (!isRescan && Settings.TrackNewDevices && Settings.DoorbellNewDevices) Doorbell.Ring(NewCount);
-        if (!isRescan && RepeatScan) { if (sum.Cancelled) RepeatText = "Stopped: press Scan to start timed scans again"; else ScheduleRepeat(); }
+        if (!isRescan && RepeatScan) { if (sum.Cancelled) RepeatText = "Stopped: press Scan to start recurring scans again"; else ScheduleRepeat(); }
         ScanFinished?.Invoke();
     }
 

@@ -59,8 +59,8 @@
                         <!-- Timed scan: a full scan again every N minutes while the app is open (NEW badges and the doorbell work each time) -->
                         <StackPanel Grid.Column="1" Width="250" Margin="14,0,0,-24" VerticalAlignment="Bottom"
                                     ToolTip="After a scan finishes, scan the same networks again every few minutes while the app is open. Each one is a full scan: new devices get a NEW badge, and the doorbell rings if the app is in the background.">
-                            <CheckBox Content="Timed scan: scan again every" IsChecked="{Binding RepeatScan}" Padding="6,0,0,0" MinHeight="0"/>
-                            <Grid Margin="0,10,0,0" IsEnabled="{Binding RepeatScan}">
+                            <CheckBox Content="Enable Recurring Scan" IsChecked="{Binding RepeatScan}" Padding="6,0,0,0" MinHeight="0"/>
+                            <Grid Margin="0,4,0,0" IsEnabled="{Binding RepeatScan}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -72,6 +72,7 @@
                                          Text="{Binding RepeatMinutes, UpdateSourceTrigger=LostFocus}" ToolTip="Minutes between scans, 5 to 90"/>
                                 <TextBlock Grid.Column="2" Text="min" Margin="6,0,0,0" VerticalAlignment="Center"/>
                             </Grid>
+                            <TextBlock Text="Scanned Time Interval" Style="{StaticResource Muted}" FontSize="12" Margin="2,2,0,0"/>
                         </StackPanel>
                     </Grid>
                 </DockPanel>

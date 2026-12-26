@@ -496,10 +496,23 @@ public partial class ScanPage : UserControl
     public void Report()
     {
         // With no results yet it still opens, on an empty report, so a design (logo, colours, pieces) can be made first.
-        if (!_vm.HasResults && !_vm.Workspace.Tabs.Any(t => t.HasResults)) { ReportDesigner.Open(Owner, [], _vm.Name); return; }
+        if (!_vm.HasResults && !_vm.Workspace.Tabs.Any(t => t.HasResults)) { ReportDesigner.Open(Owner, [], _vm.Name, ReportSource()); return; }
         if (ExportSets("Report Creator", out _) is not { Count: > 0 } sets) return;
-        ReportDesigner.Open(Owner, sets[0].Rows, sets[0].Name);
+        ReportDesigner.Open(Owner, sets[0].Rows, sets[0].Name, ReportSource());
     }
+
+    /// <summary>Lets the Report Creator load a saved scan: it opens in this tab, as File → Open scan would.</summary>
+    private ReportDesigner.ScanSource ReportSource() => new(
+        Replaces: () => _vm.HasResults
+            ? $"The {_vm.AliveCount} live devices now in the \"{_vm.Name}\" tab will be replaced by the devices in this file."
+            : $"It opens in the \"{_vm.Name}\" tab, which has no results yet.",
+        Load: path =>
+        {
+            if (!_vm.IsIdle) throw new InvalidOperationException("A scan is running. Stop it first, then load the saved scan.");
+            _vm.OpenScan(path, restoreTargets: true);
+            return (_vm.RowsForExport(visibleOnly: false), _vm.Name);
+        },
+        Folder: Settings.LastFolder);
 
     /// <summary>
     /// What to export when there are several tabs: this tab (what's shown), every tab merged into one list, or one
