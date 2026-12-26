@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.23 (2026-12-26)
+
+- **Timed scan.** Beside "Networks to scan" there is a new option: "Timed scan: scan again every 15 min", with a slider and a box for 5 to 90 minutes. After a scan finishes, the same networks are scanned again on that schedule while the app is open, and a countdown shows when the next one starts. Each one is a full scan, so a device that joins the network gets its NEW badge, and the doorbell rings if the app is in the background. Stopping a scan, unticking the box or closing the tab stops the timer. The setting is kept with each scan plan (and in Settings PlanBooks).
+- **The device list reads in a new order.** Device type, App Intelli, IP address, Maker, Name, MAC address, Switchport, VLAN, then Model and the rest as before. The Status column is now **App Intelli**, and its tags say what checked out: GATEWAY OK, SNMP OK, SWITCHPORT OK (was PORT), LLDP OK, CDP OK, +PORTS OK. Warnings (CONFLICT, CHECK) are unchanged. "Switch port" is spelled **Switchport** in the list, the details panel, reports and exports. Columns you had hidden under the old names stay hidden.
+
 ## 2.0.22 (2026-12-26)
 
 - **VLAN gets its own column.** The device list has a VLAN column, to the right of Switch port, so you can sort and read VLANs at a glance. Switch port now shows just the switch and port (and how many devices share it). The details panel and the PDF report's device details show VLAN on its own line under Switch port, and exports (Excel, Word, CSV and the other column formats) gain Switch port and VLAN columns, ticked by default. Both come from the switches' MAC tables, so they fill in when "Find each device's switch port" is on and the switches answer read-only SNMP.

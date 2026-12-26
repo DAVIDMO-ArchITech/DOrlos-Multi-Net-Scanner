@@ -92,6 +92,8 @@ public sealed partial class ScanViewModel : ObservableObject
         _targets = plan.Targets;
         _profile = plan.Profile;
         _agents = plan.Options.Agents;
+        _repeatScan = plan.RepeatScan;
+        _repeatMinutes = Math.Clamp(plan.RepeatMinutes, ScanPlan.MinRepeatMinutes, ScanPlan.MaxRepeatMinutes);
         _showDead = Settings.ShowDead;
         if (fillTargets && string.IsNullOrWhiteSpace(_targets))
             _targets = string.Join(Environment.NewLine, Networks.Where(n => !n.IsVirtual && n.Gateway != 0).Select(LocalNetworks.SuggestedTarget).Distinct());
@@ -103,7 +105,64 @@ public sealed partial class ScanViewModel : ObservableObject
 
         _drain = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) };
         _drain.Tick += (_, _) => Drain();
+        _repeatTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _repeatTimer.Tick += (_, _) => RepeatTick();
         _ = UpdateTargetsInfoAsync();
+    }
+
+    // ── Timed scan ────────────────────────────────────────────────────────────
+
+    /// <summary>"Scan again every N minutes": a full scan each time, so new devices get their NEW badge and the doorbell rings.</summary>
+    [ObservableProperty] private bool _repeatScan;
+    [ObservableProperty] private int _repeatMinutes;
+    /// <summary>When the next timed scan starts ("Next scan in 14 min"), or what starts the count.</summary>
+    [ObservableProperty] private string _repeatText = "";
+    private readonly DispatcherTimer _repeatTimer;
+    private DateTime _nextScanAt;
+
+    partial void OnRepeatScanChanged(bool value)
+    {
+        Plan.RepeatScan = value;
+        Settings.Save();
+        if (!value) CancelRepeat();
+        else if (IsIdle && HasResults) ScheduleRepeat();
+        else RepeatText = IsScanning ? "Counts from the end of this scan" : "Counts from the end of the next scan";
+    }
+
+    partial void OnRepeatMinutesChanged(int value)
+    {
+        var m = Math.Clamp(value, ScanPlan.MinRepeatMinutes, ScanPlan.MaxRepeatMinutes);
+        if (m != value) { RepeatMinutes = m; return; }
+        Plan.RepeatMinutes = m;
+        Settings.Save();
+        if (_repeatTimer.IsEnabled) ScheduleRepeat();
+    }
+
+    private void ScheduleRepeat()
+    {
+        _nextScanAt = DateTime.Now.AddMinutes(RepeatMinutes);
+        _repeatTimer.Start();
+        RepeatTick();
+    }
+
+    /// <summary>Stops the countdown (the box unticked, the tab closed, or a scan started by hand).</summary>
+    public void CancelRepeat()
+    {
+        _repeatTimer.Stop();
+        RepeatText = "";
+    }
+
+    private void RepeatTick()
+    {
+        var left = _nextScanAt - DateTime.Now;
+        if (left > TimeSpan.Zero)
+        {
+            RepeatText = left.TotalSeconds < 60 ? $"Next scan in {Math.Ceiling(left.TotalSeconds):0} s" : $"Next scan in {Math.Ceiling(left.TotalMinutes):0} min";
+            return;
+        }
+        if (IsScanning) { _nextScanAt = DateTime.Now.AddSeconds(30); return; } // a rescan is still running: try again shortly
+        CancelRepeat();
+        _ = StartAsync();
     }
 
     // ── Settings round-trip ───────────────────────────────────────────────────
@@ -249,6 +308,7 @@ public sealed partial class ScanViewModel : ObservableObject
     private async Task RunAsync(ParsedTargets targets, ScanOptions o, bool isRescan, Dictionary<uint, string>? keepSubnets = null)
     {
         o.SnmpV3 = AppSettings.Current.SnmpV3.Credentials();
+        if (!isRescan) { _repeatTimer.Stop(); if (RepeatScan) RepeatText = "Counts from the end of this scan"; }
         _keepSubnets = keepSubnets;
         Settings.Save();
         CpuLimit.Apply(o.CpuCores);
@@ -291,6 +351,7 @@ public sealed partial class ScanViewModel : ObservableObject
                  (NewCount > 0 ? $" · {NewCount} new" : "") + (_scanNote is { } note && !note.EndsWith('…') ? " · " + note : "") + (missing > 0 ? $" · {missing} known device{(missing == 1 ? "" : "s")} didn't answer (Tools ▸ Device history)" : "");
         ProgressText = "";
         if (!isRescan && Settings.TrackNewDevices && Settings.DoorbellNewDevices) Doorbell.Ring(NewCount);
+        if (!isRescan && RepeatScan) { if (sum.Cancelled) RepeatText = "Stopped: press Scan to start timed scans again"; else ScheduleRepeat(); }
         ScanFinished?.Invoke();
     }
 

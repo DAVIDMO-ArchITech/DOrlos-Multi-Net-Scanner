@@ -126,7 +126,8 @@ public sealed class HostResult : INotifyPropertyChanged
     public string PortText(int port) => PortDatabase.Shared.Describe(port, DeviceType, Maker);
     [JsonIgnore] public string Model => FirstOf(SnmpIdentity is { Match: SnmpMatch.Model } exact ? exact.DisplayName : null, Printer?.Model,
         SnmpIdentity is { Match: >= SnmpMatch.Family } id ? id.DisplayName : null, Discovery.Select(d => d.MakerModel).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)), UpnpModel, SnmpModel) ?? "";
-    /// <summary>Small status tags for the results list. Warn badges flag something worth a look.</summary>
+    /// <summary>Small status tags for the results list (the App Intelli column). Warn badges flag something worth a look;
+    /// the others confirm something the scan checked, so they read "… OK".</summary>
     [JsonIgnore] public IReadOnlyList<HostBadge> Badges
     {
         get
@@ -134,11 +135,11 @@ public sealed class HostResult : INotifyPropertyChanged
             var b = new List<HostBadge>();
             if (IpConflict is { } ipc) b.Add(new("CONFLICT", ipc, true));
             if (Conflict is { } c) b.Add(new("CHECK", "Imported report disagrees: " + c, true));
-            if (IsGateway) b.Add(new("GATEWAY", "The router for this network", false));
-            if (SnmpAccess is { } s) b.Add(new("SNMP", $"Answers SNMP ({s})", false));
-            if (Location != null) b.Add(new("PORT", Location.ToString(), false));
-            foreach (var d in Discovery.Where(d => d.Source is "LLDP" or "CDP")) b.Add(new(d.Source, $"Announces itself over {d.Source}", false));
-            if (SecondPassPorts.Count > 0) b.Add(new("+PORTS", $"{SecondPassPorts.Count} more port(s) found by the smart second pass", false));
+            if (IsGateway) b.Add(new("GATEWAY OK", "The router for this network", false));
+            if (SnmpAccess is { } s) b.Add(new("SNMP OK", $"Answers SNMP ({s})", false));
+            if (Location != null) b.Add(new("SWITCHPORT OK", "Found in the switch's MAC table: " + Location, false));
+            foreach (var d in Discovery.Where(d => d.Source is "LLDP" or "CDP")) b.Add(new(d.Source + " OK", $"Announces itself over {d.Source}", false));
+            if (SecondPassPorts.Count > 0) b.Add(new("+PORTS OK", $"{SecondPassPorts.Count} more port(s) found by the smart second pass", false));
             return b;
         }
     }

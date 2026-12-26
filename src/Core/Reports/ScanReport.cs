@@ -393,7 +393,7 @@ public static class ScanReport
         c.Item().AlignCenter().Svg(Charts.Topology(routers, branches, 520));
 
         if (bySwitch.Count > 0)
-            Card(c, "Switch ports", k => k.Item().Table(t =>
+            Card(c, "Switchports", k => k.Item().Table(t =>
             {
                 t.ColumnsDefinition(cd => { cd.RelativeColumn(2); cd.RelativeColumn(2); cd.ConstantColumn(40); cd.RelativeColumn(4); });
                 Header(t, "Switch", "Port", "VLAN", "Devices");
@@ -650,7 +650,7 @@ public static class ScanReport
     private static IEnumerable<(string, string?)> Right(HostResult h) =>
     [
         ("Names", string.Join(" · ", new[] { h.DnsName, h.NetBiosName, h.MdnsName, h.Snmp?.Name, h.Upnp?.FriendlyName }.Where(x => !string.IsNullOrEmpty(x)).Distinct())),
-        ("Switch port", h.Location is null ? null : h.LocationText),
+        ("Switchport", h.Location is null ? null : h.LocationText),
         ("VLAN", h.Vlan?.ToString()),
         ("Location", h.Snmp?.Location),
         ("Found by", h.FoundByText),

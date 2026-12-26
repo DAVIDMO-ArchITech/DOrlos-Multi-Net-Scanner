@@ -130,7 +130,7 @@ public partial class ScanPage : UserControl
             ("Packet loss", h.PingsSent > 1 ? $"{h.PacketLoss:0}% ({h.PingsSent - h.PingsReceived} of {h.PingsSent} lost)" : null),
             ("Found by", h.FoundByText), ("Target", h.Subnet), ("Scan time", h.ScanMs > 0 ? $"{h.ScanMs:N0} ms at {h.ScannedAt:T}" : null),
             ("IPv6", h.Ipv6.Count > 0 ? string.Join("\n", h.Ipv6) : null),
-            ("Switch port", h.Location is { } loc ? h.LocationText + $"  · switch at {IpUtil.ToText(loc.SwitchIp)}" : null),
+            ("Switchport", h.Location is { } loc ? h.LocationText + $"  · switch at {IpUtil.ToText(loc.SwitchIp)}" : null),
             ("VLAN", h.Vlan?.ToString()),
             ("SNMP", h.SnmpAccess is { } acc ? $"Answered ({acc})" : null),
             ("Gateway", h.IsGateway ? "Yes: this is the router for this network" : null),
@@ -354,6 +354,9 @@ public partial class ScanPage : UserControl
 
     public void ApplyColumnVisibility()
     {
+        // columns renamed in 2.0.23: keep them hidden for anyone who had hidden them under the old names
+        foreach (var (old, now) in new[] { ("Status", "App Intelli"), ("Switch port", "Switchport") })
+            if (Settings.HiddenColumns.Remove(old) && !Settings.HiddenColumns.Contains(now)) Settings.HiddenColumns.Add(now);
         foreach (var c in Grid.Columns)
             if (c.Header is string name && name.Length > 0)
                 c.Visibility = Settings.HiddenColumns.Contains(name) ? Visibility.Collapsed : Visibility.Visible;
