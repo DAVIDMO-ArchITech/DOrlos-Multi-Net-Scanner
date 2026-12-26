@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.36 (2026-12-26)
+
+- **App Intelligence Detection and Switchport fit their contents.** App Intelligence Detection is now only as wide as the longest set of tags in the results (every row, not just those on screen), so its header reads App.I.D. Switchport is as wide as the longest switch and port ("core-sw1 port Gi1/0/7"). A longer note after the port, such as "(2 devices on this port, behind …)", ends in … and shows in full on hover and in the details panel. Both refit as results come in, and can still be dragged wider.
+
 ## 2.0.35 (2026-12-26)
 
 - **A new HTML report design.** The HTML export is now a network-intelligence dashboard, still one offline page:

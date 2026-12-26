@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 using MultiNetScanner.Services;
 using MultiNetScanner.ViewModels;
@@ -15,6 +16,39 @@ public partial class ScanPage : UserControl
     private readonly ScanViewModel _vm;
     private AppSettings Settings => AppSettings.Current;
 
+    private bool _fitQueued;
+
+    /// <summary>Refit once the results stop changing for a moment (a scan adds rows in bursts).</summary>
+    private void FitColumnsSoon()
+    {
+        if (_fitQueued) return;
+        _fitQueued = true;
+        Dispatcher.BeginInvoke(() => { _fitQueued = false; FitColumns(); }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+    }
+
+    /// <summary>
+    /// App Intelligence Detection is only as wide as its longest current tags (every row, not just the ones on screen),
+    /// so its header reads App.I.D.; Switchport is as wide as its longest switch and port, its header kept readable.
+    /// </summary>
+    private void FitColumns()
+    {
+        double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var face = new Typeface(Grid.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var bold = new Typeface(Grid.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        double W(string t, Typeface f, double size) => string.IsNullOrEmpty(t) ? 0
+            : new FormattedText(t, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, f, size, Brushes.White, dip).WidthIncludingTrailingWhitespace;
+        const double Cell = 14, Header = 26;   // cell padding; header padding plus the sort arrow
+        double headerSize = Grid.FontSize;
+        var rows = Grid.Items.OfType<HostResult>().ToList();
+        // Each tag: its text at 9 pt bold, 4 px padding a side, a 1 px border, 4 px after it.
+        double tags = rows.Count == 0 ? 0 : rows.Max(h => h.Badges.Sum(b => W(b.Text, bold, 9) + 8 + 2 + 4));
+        AppIdCol.Width = Math.Ceiling(Math.Max(W("App.I.D.", face, headerSize) + Header, tags + Cell));
+        // The switch and port ("core-sw1 port Gi1/0/5"); a note in brackets after it may be cut.
+        static string Port(HostResult h) => h.Location is null ? "" : (h.LocationText ?? "") is var t && t.IndexOf(" (", StringComparison.Ordinal) is int i and > 0 ? t[..i] : t;
+        double ports = rows.Count == 0 ? 0 : rows.Max(h => W(Port(h), face, Grid.FontSize));
+        SwitchportCol.Width = Math.Ceiling(Math.Max(W("Switchport", face, headerSize) + Header, ports + Cell));
+    }
+
     public ScanPage(ScanViewModel vm)
     {
         InitializeComponent();
@@ -23,6 +57,8 @@ public partial class ScanPage : UserControl
         ProfileBox.ItemsSource = ScanViewModel.Profiles;
         ApplyColumnVisibility();
         UpdateDetails();
+        ((System.Collections.Specialized.INotifyCollectionChanged)Grid.Items).CollectionChanged += (_, _) => FitColumnsSoon();
+        Loaded += (_, _) => FitColumns();
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ScanViewModel.Selected)) { BuildDetails(vm.Selected); UpdateDetails(); }
