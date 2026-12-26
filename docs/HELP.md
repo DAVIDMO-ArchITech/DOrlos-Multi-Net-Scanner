@@ -5,6 +5,7 @@ anything that fails is marked here until it's fixed.
 
 - **Version tested:** 2.0.0
 - **Last full test:** 2026-12-23: 129 features. 120 pass (2 of them fixed during the test), 9 partly tested (they would launch other programs, need admin rights or change your real settings), 0 failing. The engine's 106 unit tests pass too.
+- **Since then:** 2.0.10 to 2.0.46 renamed and reworked the toolbar, export window, Report Creator and HTML report. Rows marked 🆕 describe the current app and are waiting for the next full test.
 - **How it's tested:** an automated run drives the real app window off-screen (it never takes over the mouse or the
   screen), clicks through every feature and checks the result. Exports are opened and checked. Features that would
   change another device, such as Wake-on-LAN, remote shutdown, or launching other programs, are tested only up to the
@@ -27,6 +28,7 @@ anything that fails is marked here until it's fixed.
 | Pause / resume | Pauses the scan and picks it up again. | ✅ paused at 768 addresses; nothing more scanned for 1.5 s; resumed |
 | Stop | Stops the scan and keeps what was found so far. | ✅ stopped part-way; the 780 found so far are kept |
 | Start every scan plan tab with this one | When ticked, Scan starts every tab at once and Stop stops them all. Each tab keeps its own results. | ✅ Scan on the first tab started 2 tabs; Stop stopped them all |
+| Enable Recurring Scan | Scans again every 5 to 90 minutes (Scanned Time Interval slider) while you work; the status bar counts down. Unticking stops it. | 🆕 changed in 2.0.x; not yet re-run in the full test |
 
 ## 2. Scan plan tabs
 
@@ -51,9 +53,11 @@ anything that fails is marked here until it's fixed.
 | Shared folders filter | Devices sharing folders. | ✅ 4 shown |
 | All addresses filter | Also lists addresses that didn't answer. | ✅ 33 shown |
 | New Since Scan filter | Devices this PC hasn't seen on this network before (needs device history on). Shows how many. | ✅ 2 shown |
-| Kind of device filter | Shows only one kind of device (printers, cameras…). | ✅ “Server” chip shows 1 of 33; off again shows 33 |
+| Device Categories | A menu of the kinds of device found (printers, cameras…) with counts; tick one or more to show only those. | 🆕 changed in 2.0.x; not yet re-run in the full test |
+| Custom Filters | Filters on any column: show only, or don't show, results that include some text. All must match; part of a word is enough, in any order, punctuation ignored. | 🆕 changed in 2.0.x; not yet re-run in the full test |
 | Shown · live count | How many rows are shown and how many devices answered. | ✅ 33 shown · 33 live |
-| Columns button and header right-click | Shows or hides columns. | ✅ hid the Model column and showed it again |
+| Toggle Columns and header right-click | Shows or hides columns. | 🆕 changed in 2.0.x; not yet re-run in the full test |
+| App Intelligence Detection column (App.I.D.) | Tags what the scan checked and confirmed (GATEWAY OK, SNMP OK, SWITCHPORT OK, LLDP/CDP OK, +PORTS OK) and warnings (CONFLICT, CHECK). It and Switchport are only as wide as their contents. | 🆕 changed in 2.0.x; not yet re-run in the full test |
 | Sort by a column | Click a header to sort. | ✅ sorted 32 names |
 | Columns in the list | IP, NEW badge, name, status, device type with confidence, MAC, maker, model, switch port, ping, TTL, OS, open ports, filtered ports, services, web, shares, workgroup, user, subnet, found by, comment. | ✅ 21 columns |
 | Empty list message | "No devices yet: press Scan (F5)". | ⚠️ after Clear the list is empty; the hint wording was checked by eye in the screenshot |
@@ -95,14 +99,15 @@ anything that fails is marked here until it's fixed.
 
 | Feature | What it does | Status |
 |---|---|---|
-| Export (Ctrl+E): pick one or more kinds | PDF, Word, Excel, web page, plain text, raw text, CSV, TSV, XML, JSON, IP list, IP:port list. Click a choice to tick it, click again to untick it. | ✅ click ticks, a second click unticks; several stay ticked |
-| Export Options | Opens the column chooser for the table formats. One button, Confirm; clicking anywhere else also closes it and keeps the choice. | ✅ beside Continue; one Confirm button; clicking away keeps the choice |
+| Export Options (Ctrl+E) | Three columns: Plain Text (plain, raw, IP list, IP:port list), Spreadsheet (Excel with its sheet choice, CSV, TSV, JSON, XML) and Reports (PDF, Word, HTML). Click a column's card to switch it on; tick as many formats as you like. Cancel, Export. | 🆕 changed in 2.0.x; not yet re-run in the full test |
+| Data Output Selection Tool | The column chooser for the table formats: Default, All, None (the matching one is outlined), Cancel and Confirm. Remembered between sessions. | 🆕 changed in 2.0.x; not yet re-run in the full test |
+| Load a Saved Report Template… / Edit this Report Now | Under Reports: use a .mnreport design for the PDF, or open the Report Creator on these devices. | 🆕 changed in 2.0.x; not yet re-run in the full test |
 | Several kinds at once | Asks once for a folder and a name and saves one file of each kind. Two kinds that share an extension get a tag, e.g. "(raw)". Asks before replacing files. | ✅ PDF, Word, raw text and IP list saved in one go; raw text got the "(raw)" tag |
 | Several scan plans | Exports what's shown, all plans merged, or one file per plan. | ✅ asks merged / one per plan; one per plan gave 2 sets |
 | PDF export | The report, laid out with the design picked in Report Creator (the Standard report unless you pick another). | ✅ 4 pages with the Standard report; 25 with the Full report |
 | Word export | A table of the chosen columns on landscape pages. | ✅ opens as a Word package with the device table |
 | Excel export | Devices, Summary and Open ports sheets with filters. | ✅ 3 sheets |
-| Web page export | One page with the chosen columns. | ✅ 14,002 characters |
+| HTML report | One offline page: gauges, Device mix, Ping response and Top results charts, and an inventory of the picked columns with search and filters; click a device for every field. A dropped scanner CSV loads in its place. | 🆕 changed in 2.0.x; not yet re-run in the full test |
 | Plain text / raw text | Every detail per device, or one line per device. | ✅ details 14,536 chars; raw 35 lines |
 | CSV / TSV / XML / JSON | For spreadsheets, scripts and other scanners. | ✅ CSV 34 lines, TSV ok, XML parses, JSON parses |
 | IP list / IP:port list | Feeds Nmap (-iL), Angry IP Scanner and other tools. | ✅ 33 addresses, 110 address:port lines |
@@ -136,7 +141,8 @@ anything that fails is marked here until it's fixed.
 | Device list: off, short table or cards | In Report settings (and when nothing is selected): Off, a short table with one row per device, a card per device, or cards with evidence. Off keeps a report on a big network short. | ✅ off removes it; cards with evidence make the demo report much longer; short table is one row each |
 | Rows and sections stay whole | Table rows never split across pages, and a section's heading never sits alone at the bottom of a page. | ✅ checked in the rendered Standard report |
 | Charts never split across pages | A chart that won't fit in what's left of a page starts the next one. | ✅ checked in the rendered pages: no chart is cut across two pages |
-| Create PDF | Saves the PDF, closes Report Creator and opens the PDF. | ⚠️ writes the PDF without preview tags and closes; opening it in your PDF viewer is skipped in the test |
+| Export Now | Saves the report as PDF, Word or HTML (one or several), closes Report Creator and opens the file. | 🆕 changed in 2.0.x; not yet re-run in the full test |
+| Report from: Live scan / Saved scan | Build the report from the live results, or browse to a saved .mnscan and load it (after a warning that it replaces the current results). Designs can be made with no scan. | 🆕 changed in 2.0.x; not yet re-run in the full test |
 
 ## 9. File menu
 
@@ -191,7 +197,7 @@ anything that fails is marked here until it's fixed.
 
 | Feature | What it does | Status |
 |---|---|---|
-| Theme: Match Windows, Light, Dark | Changes the look. | ✅ Light then Dark (Light → Dark) |
+| Theme: Match Windows, Light, Dark | Changes the look. Dark is a deep near-black, title bar included; Match Windows follows Windows while the app runs. | 🆕 changed in 2.0.x; not yet re-run in the full test |
 | Getting started | A short guide. | ✅ Getting started: 1272 chars |
 | Command-line options | Shows the command-line help. | ✅ Command-line options: 1162 chars |
 | Open the demo office network | Opens a sample scan to try every feature without scanning. | ✅ 33 demo devices |

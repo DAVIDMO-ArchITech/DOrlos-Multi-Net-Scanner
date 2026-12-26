@@ -20,7 +20,7 @@ Cameras, IP phones, printers, UPSes, HVAC controllers, card readers, NAS boxes, 
 
 <br>
 
-<img src="docs/images/scan.png" alt="The scan page: 33 devices on two subnets, typed, grouped by chips, with the details panel open" width="900">
+<img src="docs/images/scan.png" alt="The scan page: 33 devices on two subnets, each typed and tagged, with the details panel open on a printer" width="900">
 
 <sub>All screenshots show a made-up office network. Open it yourself from <b>Help → Open the demo office network</b>.</sub>
 
@@ -42,20 +42,28 @@ It replaces **D.Orlo's Multi-Net Inventory**, an earlier app that could only com
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/filter-cameras.png" alt="Filtered to security cameras"><br><sub><b>One click per device type</b>: the chips filter to just the cameras, phones, printers and so on. <b>NEW</b> marks devices never seen before.</sub></td>
+<td width="50%"><img src="docs/images/filter-cameras.png" alt="Device Categories menu, filtered to security cameras"><br><sub><b>Device Categories</b>: tick the cameras, phones, printers and so on, with counts. <b>NEW</b> marks devices never seen before.</sub></td>
+<td width="50%"><img src="docs/images/custom-filters.png" alt="Custom Filters"><br><sub><b>Custom Filters</b> on any column: show only or don't show, all must match. Part of a word is enough, in any order: "cam park" finds cam-parking.</sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/context-menu.png" alt="Right-click menu"><br><sub><b>Right-click any device</b> to open it in a browser, ping it, wake it up, rescan, copy, comment or restart it remotely.</sub></td>
+<td width="50%"><img src="docs/images/export-options.png" alt="Export Options"><br><sub><b>Export Options</b>: Plain Text, Spreadsheet and Reports side by side. Tick as many formats as you like; the <b>Data Output Selection Tool</b> picks the columns.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/html-report.png" alt="The HTML report"><br><sub><b>HTML report</b>: one offline page with gauges, device mix, ping and top-results charts, and a searchable, sortable inventory of the columns you picked.</sub></td>
+<td width="50%"><img src="docs/images/column-picker.png" alt="Column picker"><br><sub><b>Pick the columns</b> for CSV, Excel, Word, HTML, TSV and XML: Default, All or None, and your choice is remembered.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/lookup.png" alt="MAC lookup"><br><sub><b>MAC lookup</b>: paste any number of MACs in any format, or search makers by name. No internet needed.</sub></td>
 <td width="50%"><img src="docs/images/device-history.png" alt="Device history and Wake-on-LAN"><br><sub><b>Device history</b>: every device ever seen, when it was first and last seen, and Wake-on-LAN by MAC.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/report-designer.png" alt="Report Creator"><br><sub><b>Report Creator</b>: click anything on the PDF page to edit it, and drag pie, bar and gauge widgets onto the page.</sub></td>
+<td width="50%"><img src="docs/images/report-designer.png" alt="Report Creator"><br><sub><b>Report Creator</b>: click anything on the PDF page to edit it, drag pie, bar and gauge widgets onto the page, and build it from the live scan or a saved one.</sub></td>
 <td width="50%"><img src="docs/images/find-devices.png" alt="Find devices card"><br><sub><b>Find devices</b> without a full scan: neighbor table, ARP sweep, listening (LLDP/CDP) and one-address SNMP identify.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/settings.png" alt="Settings"><br><sub><b>Every option</b>: profiles, scan agents, CPU cores, ping/ARP limits, ports, identity checks and your own "Open with" commands.</sub></td>
-<td width="50%"><img src="docs/images/light-theme.png" alt="Light theme"><br><sub><b>Light, dark</b> or match Windows.</sub></td>
+<td width="50%"><img src="docs/images/light-theme.png" alt="Light theme"><br><sub><b>Light, a deep near-black dark</b>, or match Windows.</sub></td>
 </tr>
 </table>
 
@@ -63,7 +71,7 @@ It replaces **D.Orlo's Multi-Net Inventory**, an earlier app that could only com
 
 <sub>The Standard PDF report from the demo network: cover, pie charts, dials and bar graphs, How this scan works, and every device in one table.</sub>
 
-**Shortcuts:** `F5` scan · `Esc` stop · `Ctrl+F` search · `Ctrl+Shift+E` Workbook Export · `Ctrl+E` export · `Ctrl+P` Report Creator · `Ctrl+S` / `Ctrl+O` save / open a scan · `Ctrl+L` MAC lookup · `Ctrl+C` copy the selected IPs · double-click a device to open it.
+**Shortcuts:** `F5` scan · `Esc` stop · `Ctrl+F` search · `Ctrl+Shift+E` Workbook Export (opens in Excel, no Save dialog) · `Ctrl+E` Export Options · `Ctrl+P` Report Creator · `Ctrl+S` / `Ctrl+O` save / open a scan · `Ctrl+L` MAC lookup · `Ctrl+C` copy the selected IPs · double-click a device to open it.
 
 ## Download and run
 
@@ -94,12 +102,14 @@ Compare the full hash with the matching filename in that version's release notes
 - Type any mix of targets, one per line: `192.168.1.0/24`, `10.0.0.1-10.0.3.254`, `172.16.5.*`, `192.168.1.10-50`, `10.1.0.0 255.255.0.0`, or host names. All of them are scanned **at the same time**, with addresses dealt out across ranges, so one slow subnet doesn't hold up the others.
 - **My networks** adds every network this PC is connected to in one click. **Favorites** saves lists you scan often.
 - **Scan plan tabs, one per network adapter.** The first tab is named after the adapter with your default route, with an icon for wired, Wi-Fi or virtual. **+** opens the Interface Selector: pick an adapter and a new tab opens for it. Long adapter names show as *Interface Wired*, *Interface WiFi* or *Interface Virtual*.
+- **Enable Recurring Scan** scans again every 5 to 90 minutes (Scanned Time Interval) while you work on something, with a countdown in the status bar.
 - **Scan agents** sets how many addresses are worked on at once (default: 32 per CPU core, from 64 to 512). **CPU cores** limits the scan to some of your cores. Built-in limits on pings and ARP requests in flight stop busy Wi-Fi from dropping replies, so turning agents up never loses devices.
 - Pause and resume, stop, or rescan only the selected devices.
 
 **Finds devices other scanners miss**
 - **Ping**, plus a **TCP knock** on common ports for devices that block ping.
 - **ARP**, read straight from Windows' neighbor table, so devices on your own network are found even when they ignore ping (many phones, IoT gadgets and TVs do).
+- **A second chance to answer ping:** a device found by ARP, TCP or mDNS that misses the first ping (phones and TVs doze on Wi-Fi) gets up to three more, 2 seconds each, alongside the port scan.
 
 **Identifies what each device is.** Each device gets a type, a confidence level (High/Medium/Low) and the reason, for example "SNMP description mentions APC" or "Default gateway of this network". The clues are:
 - **The device's own description:** UPnP model and maker, SNMP system name/description/location, web page titles, `Server` headers, login realms and HTTPS certificate names.
@@ -110,12 +120,14 @@ Compare the full hash with the matching filename in that version's release notes
 - **Printers and copiers** through the standard Printer MIB: maker, model, serial and supply levels for Brother, Canon, HP, Lexmark, Ricoh, Kyocera, Xerox, Toshiba, Samsung and others.
 - **What the device tells anyone who asks, with no login:** Philips Hue bridges, Shelly relays, QNAP NAS boxes, HPE iLO, Redfish server controllers, UniFi controllers, VMware hosts and NUT UPS servers.
 - **Listening during the scan:** devices that announce themselves (LLDP, CDP, MikroTik and Ubiquiti discovery) are heard and named as the scan runs.
+- **The machine decides the type, not the software on it.** Services and apps a computer can run (a web server such as IIS, a database, mail, Plex, Home Assistant, AirPlay) count for very little, so a laptop running IIS or MySQL stays a PC. Server needs evidence about the machine itself: Windows Server, server hardware, domain controller roles or server names.
 
 The 29 device types (plus Unknown) are Router, Firewall, Switch/AP, PC, Server, Phone, Printer, **Security Camera, NVR, IP Phone, UPS, HVAC/Building Automation, Access Control/Card Reader**, Smart Device/IoT, Smart Speaker, TV/Media, Game Console, NAS, Virtual Machine, Hypervisor, Server Management (iDRAC/iLO/IPMI), Single-Board Computer, Industrial/PLC, AV/Conferencing, Point of Sale, Medical, Wearable, Vehicle/EV charger, and This PC.
 
 **Shows everything it found**
-- Columns for IP, name, type, MAC, maker, model, ping, TTL, OS guess, open and filtered ports, services, web pages, shared folders, workgroup, user, subnet and how each device was found. Show or hide any column.
-- **Type chips** filter to just the cameras, phones or printers, with counts. Filters for Live / New / Open ports / Web pages / Shared folders / All addresses, and search across every field.
+- Columns for IP, name, type, MAC, maker, model, ping, TTL, OS guess, open and filtered ports, services, web pages, shared folders, workgroup, user, subnet, switch port, VLAN and how each device was found. **Toggle Columns** shows or hides any of them.
+- **App Intelligence Detection (App.I.D.)** tags what the scan checked and confirmed: GATEWAY OK, SNMP OK, SWITCHPORT OK, LLDP/CDP OK and +PORTS OK, plus CONFLICT and CHECK warnings in red. The column is only as wide as its tags.
+- **Device Categories** filters to just the cameras, phones or printers, with counts. **Custom Filters** work on any column (show only, or don't show; all must match; part of a word, in any order). Plus Live / Open ports / Web pages / Shared folders / All addresses / New Since Scan, and search across every field.
 - A details panel shows each device's full report, with buttons for the actions it supports.
 
 **Does things with devices**
@@ -128,9 +140,10 @@ The 29 device types (plus Unknown) are Router, Firewall, Switch/AP, PC, Server, 
 
 **Exports and saves**
 - **Report Creator for PDF reports:** the preview is the editor. Click the logo, the product name, a heading or a chart on the page and its options (text, font, size, colour, alignment) appear on the left. Double-click text to type straight into the page. Drag widgets onto the page: pie, bar graph, level bars, gauges, headline numbers, address map, device table, heading, text and page break. Drop one beside a block to share the row; the text moves out of the way. Bar graphs can show values every device has, such as ping time or open ports, drawn to scale. It has undo and redo, zoom, four built-in designs (the 4-page **Standard report** by default, with a **How this scan works** page and a switch for the device list) or your own, your logo and product name on the cover, and Letter or A4. Designs are shared as `.mnreport` files.
-- **Export several kinds at once:** PDF, Word (.docx), Excel, web page, plain or raw text, CSV, TSV, XML, JSON, an IP list or an IP:port list. Tick as many as you like; **Export Options** picks the columns.
-- **Excel workbook (.xlsx)**: press **Workbook Export** and the results open straight in Excel, with no Save dialog, or export to a file. It has three sheets: **Devices** (every column, bold frozen header, filter buttons, real numbers for ping and TTL, NEW devices highlighted), **Summary** (counts by device type, maker and subnet) and **Open ports** (one row per device and port, ready for a pivot table).
-- Also CSV (Excel-safe), TSV, an **HTML report**, JSON, XML, text, IP list and IP:port list.
+- **Report Creator, from any scan:** work from the live scan or pick a saved `.mnscan` (it warns first that loading replaces the current results). Designs can be made and saved with no scan at all. **Export Now** saves the report as PDF, Word or HTML, one or several at once.
+- **Export Options, in three columns:** **Plain Text** (plain text, raw text, IP list, IP:port list), **Spreadsheet** (Excel, CSV, TSV, JSON, XML) and **Reports** (PDF, Word, HTML). Tick as many formats as you like. The **Data Output Selection Tool** picks the columns (Default, All or None, remembered between sessions), **Load a Saved Report Template…** switches the PDF design, and **Edit this Report Now** opens the Report Creator.
+- **HTML report:** one self-contained page that opens in any browser, offline. It has gauges, Device mix, Ping response and Top results charts that follow the filters, and a device inventory of the columns you picked, with search, subnet, type, status and findings filters. Click a device for every field. Drop a scanner CSV on the page to load it instead.
+- **Excel workbook (.xlsx)**: **File → Workbook Export** (`Ctrl+Shift+E`) opens the results straight in Excel, with no Save dialog, or export to a file. It has three sheets: **Devices** (every column, bold frozen header, filter buttons, real numbers for ping and TTL, NEW devices highlighted), **Summary** (counts by device type, maker and subnet) and **Open ports** (one row per device and port, ready for a pivot table).
 - Save a whole scan (`.mnscan`) and open it later.
 - **Import reports from Angry IP Scanner and Advanced IP Scanner** (CSV, TXT or XML), or any CSV with an IP column. Devices already found gain whatever the report adds, the rest are added, and everything is re-identified. If a report saw a different MAC at an IP, the details panel says so.
 - **Help → Open the demo office network** shows a made-up 33-device office, so you can try every feature without scanning.
@@ -200,6 +213,7 @@ The same /24 home network (18 devices: router, printer, PC, laptops, phones, Rok
 | Devices found | **18 of 18** | 17 of 18 | 18 of 18 |
 | Device **type** for each device | **17 of 18, with confidence and reason** | No | No |
 | PDF report you can design | **Yes: charts, logo, address map** | No | No |
+| Interactive HTML report | **Yes: charts, filters, search, offline** | Static table | No |
 | Maker shown | **13 of 13 real MACs** (the other 5 flagged as phones' private addresses) | 6 of 17 | 13 of 18 |
 | MAC database | **59,678 blocks, 3 sources merged, offline, updatable in-app** | Built in | Built in |
 | Several subnets in one scan | **Yes, scanned side by side** | Yes (a list of ranges) | One range per scan (or an IP list file) |
@@ -299,10 +313,10 @@ This is the first reporting feature planned after Windows release trust. Preview
 Ideas being considered (vote or suggest in [Ideas](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/ideas)):
 
 - [ ] Choose which network adapter to scan from, and filter results by adapter (wired, Wi-Fi, VPN)
-- [ ] [Inventory filters that combine a brand with a product](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/8), such as Dell + iDRAC or HPE + iLO
+- [x] [Inventory filters that combine a brand with a product](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/8), such as Dell + iDRAC or HPE + iLO (done: Custom Filters, all must match)
 - [ ] Attach a photo or screenshot to a device
 - [ ] [Compare two saved scans side by side](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/7)
-- [ ] Scheduled scans with a report of new and missing devices
+- [ ] Scheduled scans with a report of new and missing devices (Recurring Scan is in; the report is next)
 - [ ] IPv6 neighbor discovery
 
 ## License
