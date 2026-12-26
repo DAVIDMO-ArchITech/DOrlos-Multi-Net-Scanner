@@ -263,7 +263,8 @@ public static class ColumnPicker
 /// <summary>What the Export Options window was asked for.</summary>
 /// <param name="OpenInExcel">Open the devices in Excel right away (a temporary workbook, no Save dialog) instead of saving files.</param>
 /// <param name="ExcelSheets">How a workbook spreads the devices: "One", "Subnet" or "Plan".</param>
-public sealed record ExportChoice(List<ExportFormat> Formats, bool OpenInExcel, string ExcelSheets);
+/// <param name="EditReport">"Edit this Report Now" was pressed: open the Report Creator instead of exporting.</param>
+public sealed record ExportChoice(List<ExportFormat> Formats, bool OpenInExcel, string ExcelSheets, bool EditReport = false);
 
 /// <summary>
 /// Export Options: three columns, Plain Text, Spreadsheet and Reports, each a large card over its formats. A card ticks
@@ -306,23 +307,22 @@ public static class ExportFormatDialog
         _ => f.ToString(),
     };
 
-    /// <summary>The ticked formats, in the order shown, or null when cancelled.</summary>
-    /// <param name="reportsOnly">The Report Creator's Export Now: only the Reports column (PDF, Word, HTML), no Excel shortcut,
-    /// and it doesn't change what the main Export Options remembers.</param>
+    /// <summary>The ticked formats of the columns switched on, in the order shown, or null when cancelled.</summary>
+    /// <param name="reportsOnly">The Report Creator's Export Now: only the Reports column (PDF, Word, HTML), no Excel shortcut
+    /// or report buttons, and it doesn't change what the main Export Options remembers.</param>
     public static ExportChoice? Ask(Window? owner, int deviceCount, bool reportsOnly = false)
     {
         var kinds = reportsOnly ? Kinds.Where(k => k.Usual == ExportFormat.Pdf).ToArray() : Kinds;
         var settings = Services.AppSettings.Current;
-        var last = (settings.LastExportFormat ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        var last = (settings.LastExportChoice ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(x => Enum.TryParse<ExportFormat>(x, out var f) ? f : (ExportFormat?)null).Where(f => f != null).Select(f => f!.Value).ToHashSet();
-        if (reportsOnly) last.IntersectWith(kinds.SelectMany(k => k.Items).Select(i => i.Format));
-        if (last.Count == 0) last.Add(reportsOnly ? ExportFormat.Pdf : ExportFormat.Csv);
-        var w = DialogUi.MakeWindow(owner, reportsOnly ? "Export Now" : "Export Options", reportsOnly ? 560 : 1040);
-        var root = new StackPanel { Margin = new Thickness(24) };
-        root.Children.Add(DialogUi.Text(reportsOnly ? $"Export this report ({deviceCount} device{(deviceCount == 1 ? "" : "s")})" : $"Export {deviceCount} device{(deviceCount == 1 ? "" : "s")}", 16, true));
-        var sub = DialogUi.Text(reportsOnly ? "Pick one or more. The PDF uses this design." : "Pick one or more. A card picks its usual format; click it again to clear that column.", 12);
-        sub.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        root.Children.Add(sub);
+        if (reportsOnly) last = [ExportFormat.Pdf];
+        if (last.Count == 0) last.Add(ExportFormat.Text);                  // first time: Plain Text only
+        var w = DialogUi.MakeWindow(owner, reportsOnly ? "Export Now" : "Export Options", reportsOnly ? 580 : 1060);
+        var root = new StackPanel { Margin = new Thickness(26, 22, 26, 24) };
+        var head = DialogUi.Text($"Exporting {deviceCount} Device{(deviceCount == 1 ? "" : "s")}", 24, true);
+        head.FontWeight = FontWeights.Bold;
+        root.Children.Add(head);
 
         var ok = DialogUi.Primary("Export");
         var colsNote = DialogUi.Text("", 12);
@@ -333,16 +333,36 @@ public static class ExportFormatDialog
             int n = picks.Count(x => x.On());
             ok.IsEnabled = n > 0;
             ok.Content = n > 1 ? $"Export ({n} formats)" : "Export";
-            colsNote.Text = reportsOnly ? $"{ColumnPicker.Current.Count} columns for Word and HTML." : $"{ColumnPicker.Current.Count} columns for CSV, Excel, Word, HTML, TSV and XML.";
+            colsNote.Text = reportsOnly ? $"{ColumnPicker.Current.Count} columns chosen, for Word and HTML. The PDF uses this design."
+                                        : $"{ColumnPicker.Current.Count} columns chosen, for CSV, Excel, Word, HTML, TSV and XML.";
         }
+
+        // ── The data: which columns go in ──
+        var dataRow = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
+        var columnsButton = DialogUi.Secondary("Column Selection Tool");
+        columnsButton.Margin = new Thickness(12, 0, 0, 0);
+        columnsButton.VerticalAlignment = VerticalAlignment.Center;
+        columnsButton.ToolTip = "Choose the columns for CSV, Excel, Word, HTML, TSV and XML";
+        columnsButton.Click += (_, _) => ColumnPicker.Show(columnsButton, deviceCount, _ => Changed(), PlacementMode.Bottom).Closed += (_, _) => Changed();
+        DockPanel.SetDock(columnsButton, Dock.Right);
+        dataRow.Children.Add(columnsButton);
+        var dataText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        dataText.Children.Add(DialogUi.Text("Select the data you want to export", 14, true));
+        dataText.Children.Add(colsNote);
+        dataRow.Children.Add(dataText);
+        root.Children.Add(dataRow);
+        var formatsText = DialogUi.Text("Select your preferred output formats below, multiple selections are permitted", 14, true);
+        formatsText.Margin = new Thickness(0, 18, 0, 0);
+        root.Children.Add(formatsText);
 
         var sheets = new ComboBox { Margin = new Thickness(26, 6, 0, 2), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 220,
             ToolTip = "How the workbook spreads the devices. (Not by VLAN: one port can carry more than one VLAN.)" };
         foreach (var (key, label) in SheetChoices) sheets.Items.Add(new ComboBoxItem { Content = label, Tag = key });
         sheets.SelectedIndex = Math.Max(0, Array.FindIndex(SheetChoices, c => c.Key == settings.ExcelSheets));
+        bool editReport = false;
 
-        // ── Three columns: a card over its formats ──
-        var grid = new UniformGrid { Columns = kinds.Length, Margin = new Thickness(0, 14, 0, 0) };
+        // ── A column per output type: the card switches it on; its options are greyed out while it's off ──
+        var grid = new UniformGrid { Columns = kinds.Length, Margin = new Thickness(0, 12, 0, 0) };
         foreach (var kind in kinds)
         {
             var column = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
@@ -354,64 +374,103 @@ public static class ExportFormatDialog
             exts.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             var card = new ToggleButton { Content = new StackPanel { Children = { icon, title, exts } }, MinHeight = 118 };
             card.SetResourceReference(FrameworkElement.StyleProperty, "Tile");
+            if (reportsOnly) { card.IsHitTestVisible = false; card.Focusable = false; }
             column.Children.Add(card);
+            var options = new StackPanel();
+            column.Children.Add(options);
 
             var boxes = new List<CheckBox>();
-            void Sync() { card.IsChecked = boxes.Any(b => b.IsChecked == true); Changed(); }
+            bool syncing = false;
+            void Sync()
+            {
+                if (syncing) return;
+                options.IsEnabled = card.IsChecked == true;
+                options.Opacity = card.IsChecked == true ? 1 : 0.45;
+                Changed();
+            }
             foreach (var (format, name, hint) in kind.Items)
             {
                 var box = new CheckBox { Content = name, IsChecked = last.Contains(format), Margin = new Thickness(2, 12, 0, 0), FontWeight = FontWeights.SemiBold };
-                box.Checked += (_, _) => Sync(); box.Unchecked += (_, _) => Sync();
+                box.Checked += (_, _) => Sync();
+                // Unticking the last one switches the column off.
+                box.Unchecked += (_, _) => { if (!reportsOnly && boxes.All(b => b.IsChecked != true)) card.IsChecked = false; Sync(); };
                 boxes.Add(box);
-                picks.Add((() => box.IsChecked == true, format));
-                column.Children.Add(box);
+                picks.Add((() => card.IsChecked == true && box.IsChecked == true, format));
+                options.Children.Add(box);
                 var h = DialogUi.Text(hint, 12);
                 h.Margin = new Thickness(28, 0, 0, 0);
                 h.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
                 h.MouseLeftButtonDown += (_, _) => box.IsChecked = box.IsChecked != true;
-                column.Children.Add(h);
-                if (format == ExportFormat.Excel) column.Children.Add(sheets);
+                options.Children.Add(h);
+                if (format == ExportFormat.Excel) options.Children.Add(sheets);
             }
             var usual = boxes[Array.FindIndex(kind.Items, i => i.Format == kind.Usual)];
             card.Click += (_, _) =>
             {
-                if (boxes.Any(b => b.IsChecked == true)) foreach (var b in boxes) b.IsChecked = false;
-                else usual.IsChecked = true;
+                // Switched on with nothing ticked: tick its usual format (plain text, CSV, PDF).
+                if (card.IsChecked == true && boxes.All(b => b.IsChecked != true)) { syncing = true; usual.IsChecked = true; syncing = false; }
                 Sync();
             };
-            card.IsChecked = boxes.Any(b => b.IsChecked == true);
+            card.IsChecked = reportsOnly || boxes.Any(b => b.IsChecked == true);
+            if (card.IsChecked != true) { syncing = true; usual.IsChecked = true; syncing = false; }   // ready when switched on
+
+            if (kind.Usual == ExportFormat.Pdf && !reportsOnly)
+            {
+                // The PDF's design: load one saved as a file, or open the Report Creator on these results.
+                var design = DialogUi.Text("", 12);
+                design.Margin = new Thickness(2, 16, 0, 6);
+                design.TextWrapping = TextWrapping.Wrap;
+                design.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+                void ShowDesign() => design.Text = $"PDF design: {Services.ReportDesigns.Current.Active.Name}";
+                ShowDesign();
+                options.Children.Add(design);
+                var load = DialogUi.Secondary("Load a Saved Report Template…");
+                load.HorizontalAlignment = HorizontalAlignment.Stretch;
+                load.Margin = new Thickness(0, 0, 0, 8);
+                load.ToolTip = $"Open a report design saved as a .{Services.ReportDesigns.Extension} file; the PDF uses it from now on";
+                load.Click += (_, _) =>
+                {
+                    var pick = new Microsoft.Win32.OpenFileDialog { Title = "Load a saved report template", Filter = $"Report design (*.{Services.ReportDesigns.Extension})|*.{Services.ReportDesigns.Extension}" };
+                    if (pick.ShowDialog(w) != true) return;
+                    try
+                    {
+                        if (ReportDesign.FromJson(System.IO.File.ReadAllText(pick.FileName)) is { } d) { Services.ReportDesigns.Current.Add(d); ShowDesign(); }
+                        else MessageBox.Show(w, "That file isn't a report design.", w.Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                    catch (System.IO.IOException ex) { MessageBox.Show(w, ex.Message, w.Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
+                };
+                options.Children.Add(load);
+                var edit = DialogUi.Secondary("Edit this Report Now");
+                edit.HorizontalAlignment = HorizontalAlignment.Stretch;
+                edit.Margin = new Thickness(0);
+                edit.ToolTip = "Open the Report Creator on these devices to change the report before saving it";
+                edit.Click += (_, _) => { editReport = true; w.DialogResult = true; };
+                options.Children.Add(edit);
+            }
+            Sync();
             grid.Children.Add(column);
         }
         root.Children.Add(grid);
 
-        // ── Columns, Open in Excel now, Export ──
-        var columnsButton = DialogUi.Secondary("Columns…");
-        columnsButton.ToolTip = "Choose the columns for CSV, Excel, Word, HTML, TSV and XML";
-        columnsButton.Click += (_, _) => ColumnPicker.Show(columnsButton, deviceCount, _ => Changed(), PlacementMode.Top).Closed += (_, _) => Changed();
+        // ── Open in Excel now, Export, Cancel ──
         bool openInExcel = false;
         var excelNow = DialogUi.Secondary("Open in Excel now");
         excelNow.ToolTip = "Open the devices in Excel straight away as a formatted workbook, with no Save dialog (Ctrl+Shift+E). Use Save As in Excel to keep it.";
         excelNow.Click += (_, _) => { openInExcel = true; w.DialogResult = true; };
         ok.Click += (_, _) => w.DialogResult = true;
-        var bottom = new DockPanel { Margin = new Thickness(0, 20, 0, 0) };
-        var buttons = reportsOnly ? DialogUi.Buttons(columnsButton, ok, DialogUi.Secondary("Cancel", true)) : DialogUi.Buttons(columnsButton, excelNow, ok, DialogUi.Secondary("Cancel", true));
-        buttons.Margin = new Thickness(0);
-        DockPanel.SetDock(buttons, Dock.Right);
-        bottom.Children.Add(buttons);
-        colsNote.VerticalAlignment = VerticalAlignment.Center;
-        colsNote.TextWrapping = TextWrapping.Wrap;
-        colsNote.Margin = new Thickness(0, 0, 12, 0);
-        bottom.Children.Add(colsNote);
-        root.Children.Add(bottom);
+        var buttons = reportsOnly ? DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)) : DialogUi.Buttons(excelNow, ok, DialogUi.Secondary("Cancel", true));
+        buttons.Margin = new Thickness(0, 22, 0, 0);
+        root.Children.Add(buttons);
         Changed();
         w.Content = root;
         if (w.ShowDialog() != true) return null;
         var sheetKey = (sheets.SelectedItem as ComboBoxItem)?.Tag as string ?? "One";
         settings.ExcelSheets = sheetKey;
+        if (editReport) { settings.Save(); return new ExportChoice([], false, sheetKey, EditReport: true); }
         var picked = picks.Where(x => x.On()).Select(x => x.Format).ToList();
         if (openInExcel) { settings.Save(); return new ExportChoice([ExportFormat.Excel], true, sheetKey); }
         if (picked.Count == 0) return null;
-        if (!reportsOnly) settings.LastExportFormat = string.Join(",", picked);
+        if (!reportsOnly) settings.LastExportChoice = string.Join(",", picked);
         settings.Save();
         return new ExportChoice(picked, false, sheetKey);
     }

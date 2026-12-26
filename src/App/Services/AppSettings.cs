@@ -33,6 +33,8 @@ public sealed class AppSettings
     public List<string>? ExportColumns { get; set; }
     /// <summary>The format picked last time in Export, so it's ready next time.</summary>
     public string? LastExportFormat { get; set; }
+    /// <summary>The formats ticked in Export Options last time (from 2.0.31, when the window became three columns).</summary>
+    public string? LastExportChoice { get; set; }
     /// <summary>How an Excel export spreads the devices: "One" sheet, a sheet per "Subnet" or per scan "Plan".</summary>
     public string ExcelSheets { get; set; } = "One";
     public bool ShowDead { get; set; }
