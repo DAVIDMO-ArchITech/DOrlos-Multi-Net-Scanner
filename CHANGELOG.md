@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.32 (2026-12-26)
+
+- **PCs running IIS are no longer called servers.** A laptop with IIS switched on answers web requests with "Server: Microsoft-IIS/10.0", and that word alone outweighed its maker and TTL, so it showed as Server. Microsoft-IIS no longer counts toward Server. An open web port never counted toward Server, and Windows Server, domain controller, database and mail evidence still do.
+- **A second chance to answer ping.** Phones and TVs on Wi-Fi doze and often miss the first ping, so they were found (by ARP, TCP or mDNS) but showed no ping. A device found another way that misses the first ping now gets up to three more, 2 seconds each, stopping at the first reply. They run alongside the port scan, so a scan only takes longer when such a device is the last one left. Devices that answer the first ping are not affected.
+- The App Intelligence Detection header's fit check no longer hides a built-in property name (code tidy, no visible change).
+
 ## 2.0.31 (2026-12-26)
 
 - **Export Options, laid out in steps.** "Exporting 33 Devices" heads the window, then "Select the data you want to export" with the **Column Selection Tool** (was Columns…) on the right and how many columns are chosen, then "Select your preferred output formats below, multiple selections are permitted" over the three columns.

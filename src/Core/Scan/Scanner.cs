@@ -365,6 +365,18 @@ public sealed class Scanner
     private static readonly HashSet<int> HttpPorts = PortLists.WebPages.Numbers().ToHashSet();
     private static readonly HashSet<int> HttpsPorts = PortLists.SecureWebPages.Numbers().ToHashSet();
 
+    /// <summary>Up to three more pings with a longer wait (2 s each), stopping at the first reply; null when none come back.</summary>
+    private static async Task<PingResult?> SecondChancePingAsync(uint ip, CancellationToken ct, uint src)
+    {
+        const int Tries = 3, WaitMs = 2000;
+        for (int i = 1; i <= Tries && !ct.IsCancellationRequested; i++)
+        {
+            var r = await Pinger.PingAsync(ip, 1, WaitMs, ct, src);
+            if (r.Received > 0) return r with { Sent = i };
+        }
+        return null;
+    }
+
     private static async Task<HostResult> ScanHostAsync(uint ip, Context c, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
@@ -426,7 +438,16 @@ public sealed class Scanner
         var mdnsTask = o.Mdns ? Mdns.ReverseLookupAsync(ip, o.ProbeTimeoutMs, ct) : Task.FromResult<string?>(null);
         var snmpTask = o.Snmp && c.SnmpCredentials.Count > 0 ? Snmp.GetSystemAsync(ip, c.SnmpCredentials, o.ProbeTimeoutMs, ct, c.LastSnmp) : Task.FromResult<(SnmpInfo, SnmpCredential)?>(null);
         var ssdpTask = c.Ssdp?.UnicastSearchAsync(ip, o.ProbeTimeoutMs, ct) ?? Task.CompletedTask;
-        await Task.WhenAll(portsTask, dnsTask, nbTask, mdnsTask, snmpTask, ssdpTask);
+        // Found another way but quiet to the first ping: phones and TVs on Wi-Fi doze and answer late, or drop the first
+        // one. Give them a second chance alongside the port scan, so it adds no time unless they are the last to finish.
+        var lateTask = alive && o.PingCount > 0 && ping.Received == 0 && !h.IsThisPc
+            ? Gated(c.PingGate, () => SecondChancePingAsync(ip, ct, src), ct) : Task.FromResult<PingResult?>(null);
+        await Task.WhenAll(portsTask, dnsTask, nbTask, mdnsTask, snmpTask, ssdpTask, lateTask);
+        if (lateTask.Result is { Received: > 0 } late)
+        {
+            h.PingsSent += late.Sent; h.PingsReceived += late.Received; h.PingMs = late.AvgMs; h.Ttl = late.Ttl;
+            h.FoundBy.Insert(0, "Ping");
+        }
 
         var (open, _, filtered) = portsTask.Result;
         // Routers and printers with flood protection silently drop part of a burst of connections. If this host's
