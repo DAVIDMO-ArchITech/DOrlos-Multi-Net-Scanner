@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.34 (2026-12-26)
+
+- **Services and apps on a computer count for very little.** When a server's own evidence makes the call, its database, mail, Plex, UniFi controller or net-snmp clues now add only 5 each, as a tie-breaker. On a box that shows it is a computer (Windows file sharing or Remote Desktop ports, a Bonjour computer record, Windows SNMP), the AirPlay, Android debug, Home Assistant and MQTT ports count 5 too, so a Mac with AirPlay receiver on or a PC running Home Assistant stays a computer. A PC running Home Assistant showed as Smart Home and now shows as PC. No device in the demo office changed.
+
 ## 2.0.33 (2026-12-26)
 
 - **Running a service no longer makes a device a server.** Software can run on any laptop: a database port (SQL Server, MySQL, PostgreSQL, MongoDB, Redis, Elasticsearch), mail ports, Plex, the UniFi Network application or net-snmp. These now only back up a Server call that the machine itself supports (Windows Server, server hardware such as PowerEdge or ProLiant, domain controller ports, server-style names), and never make one on their own. A laptop with MySQL open showed as Server and now shows as PC; a Windows Server running SQL still shows as Server. No device in the demo office changed.
