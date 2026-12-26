@@ -170,4 +170,9 @@ public sealed class HostResult : INotifyPropertyChanged
 }
 
 /// <summary>A small tag shown next to a device: <paramref name="Warn"/> ones are drawn in the warning color.</summary>
-public sealed record HostBadge(string Text, string Tip, bool Warn);
+public sealed record HostBadge(string Text, string Tip, bool Warn)
+{
+    /// <summary>The tag without its trailing " OK", which the list draws in its own color.</summary>
+    public string Label => Text.EndsWith(" OK", StringComparison.Ordinal) ? Text[..^3] : Text;
+    public string Ok => Text.EndsWith(" OK", StringComparison.Ordinal) ? " OK" : "";
+}
