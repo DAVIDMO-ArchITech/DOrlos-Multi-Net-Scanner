@@ -389,6 +389,91 @@ public partial class ScanPage : UserControl
         menu.IsOpen = true;
     }
 
+    // ── Select Categories and Set Filters ─────────────────────────────────────
+
+    /// <summary>Select Categories: the kinds of device found, with their counts; tick one or more to show only those.</summary>
+    private void Categories_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = CategoriesButton, Placement = PlacementMode.Bottom };
+        var all = new MenuItem { Header = "Show every category", IsEnabled = _vm.TypeChips.Any(c => c.IsChecked) };
+        all.Click += (_, _) => { foreach (var c in _vm.TypeChips) c.IsChecked = false; };
+        menu.Items.Add(all);
+        menu.Items.Add(new Separator());
+        foreach (var chip in _vm.TypeChips)
+        {
+            var icon = new TextBlock { Text = chip.Glyph };
+            icon.SetResourceReference(StyleProperty, "Icon");
+            var count = new TextBlock { Text = chip.Count.ToString(), FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, 0, 0, 0) };
+            count.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+            var header = new DockPanel { MinWidth = 220 };
+            DockPanel.SetDock(count, Dock.Right);
+            header.Children.Add(count);
+            header.Children.Add(new TextBlock { Text = chip.Name });
+            var m = new MenuItem { Header = header, Icon = icon, IsCheckable = true, IsChecked = chip.IsChecked, StaysOpenOnClick = true };
+            m.Click += (_, _) => chip.IsChecked = m.IsChecked;
+            menu.Items.Add(m);
+        }
+        if (_vm.TypeChips.Count == 0) menu.Items.Add(new MenuItem { Header = "Scan first: the kinds of device found are listed here", IsEnabled = false });
+        menu.IsOpen = true;
+    }
+
+    private Popup? _filtersPopup;
+
+    /// <summary>Set Filters: rules of column + text + show only / don't show. Every rule must match.</summary>
+    private void Filters_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Filters.Count == 0) _vm.AddFilter();
+        var rows = new StackPanel();
+        void Build()
+        {
+            rows.Children.Clear();
+            foreach (var f in _vm.Filters.ToList())
+            {
+                var row = new System.Windows.Controls.Grid { Margin = new Thickness(0, 0, 0, 8) };
+                foreach (var w in new[] { 150.0, 270, 0, 36 }) row.ColumnDefinitions.Add(new ColumnDefinition { Width = w == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
+                var col = new ComboBox { ItemsSource = ScanViewModel.FilterColumns.Select(c => c.Header).ToList(), SelectedItem = f.Column, Margin = new Thickness(0, 0, 8, 0) };
+                col.SelectionChanged += (_, _) => f.Column = col.SelectedItem as string ?? f.Column;
+                var mode = new ComboBox { ItemsSource = new[] { "Show only results that include", "Don't show results that include" }, SelectedIndex = f.Exclude ? 1 : 0, Margin = new Thickness(0, 0, 8, 0) };
+                mode.SelectionChanged += (_, _) => f.Exclude = mode.SelectedIndex == 1;
+                var text = new TextBox { Text = f.Text, MinWidth = 160, VerticalContentAlignment = VerticalAlignment.Center };
+                text.TextChanged += (_, _) => f.Text = text.Text;
+                var remove = new Button { Content = new TextBlock { Text = "\uE711", FontSize = 12 }, ToolTip = "Remove this filter", Margin = new Thickness(6, 0, 0, 0) };
+                ((TextBlock)remove.Content).SetResourceReference(StyleProperty, "Icon");
+                remove.SetResourceReference(StyleProperty, "SubtleButton");
+                remove.Click += (_, _) => { _vm.RemoveFilter(f); if (_vm.Filters.Count == 0) _vm.AddFilter(); Build(); };
+                System.Windows.Controls.Grid.SetColumn(mode, 1); System.Windows.Controls.Grid.SetColumn(text, 2); System.Windows.Controls.Grid.SetColumn(remove, 3);
+                row.Children.Add(col); row.Children.Add(mode); row.Children.Add(text); row.Children.Add(remove);
+                rows.Children.Add(row);
+            }
+        }
+        Build();
+        var title = new TextBlock { Text = "Set Filters", FontSize = 15, FontWeight = FontWeights.SemiBold };
+        var note = new TextBlock { Text = "Pick a column, then type what to show or hide. Part of a word is enough: \"cam park\" finds cam-parking. Every filter must match.", FontSize = 12, Margin = new Thickness(0, 2, 0, 12), TextWrapping = TextWrapping.Wrap };
+        note.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        var add = new Button { Content = "+ Add a filter" };
+        add.SetResourceReference(StyleProperty, "SubtleButton");
+        add.Click += (_, _) => { _vm.AddFilter(); Build(); };
+        var clear = new Button { Content = "Clear all filters", Margin = new Thickness(8, 0, 0, 0) };
+        clear.SetResourceReference(StyleProperty, "SubtleButton");
+        clear.Click += (_, _) => { _vm.ClearColumnFilters(); _vm.AddFilter(); Build(); };
+        var done = new Button { Content = "Done", MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Right };
+        done.SetResourceReference(StyleProperty, "PrimaryButton");
+        var bottom = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+        DockPanel.SetDock(done, Dock.Right);
+        bottom.Children.Add(done);
+        bottom.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { add, clear } });
+        var card = new Border { Padding = new Thickness(16), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Width = 720,
+            Child = new StackPanel { Children = { title, note, rows, bottom } } };
+        card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+        _filtersPopup = new Popup { PlacementTarget = FiltersButton, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, Child = card };
+        done.Click += (_, _) => _filtersPopup.IsOpen = false;
+        // Drop the empty rules when it closes, so the button counts only the filters in use.
+        _filtersPopup.Closed += (_, _) => { foreach (var f in _vm.Filters.Where(x => string.IsNullOrWhiteSpace(x.Text)).ToList()) _vm.RemoveFilter(f); };
+        _filtersPopup.IsOpen = true;
+        if (rows.Children.Count > 0 && ((System.Windows.Controls.Grid)rows.Children[^1]).Children[2] is TextBox last) last.Focus();
+    }
+
     private void Header_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         if (sender is DataGridColumnHeader h) h.ContextMenu = ColumnsMenu();
@@ -454,9 +539,11 @@ public partial class ScanPage : UserControl
         if (sets == null) return;
         if (sets.Sum(x => x.Rows.Count) == 0) { _vm.Status = "Nothing to export yet."; return; }
         var rows = sets.SelectMany(x => x.Rows).ToList();
-        // Which kinds of file (one or more; Export Options sets the columns), then where to save.
-        if (ExportFormatDialog.Ask(Owner, rows.Count) is not { Count: > 0 } formats) return;
+        // Which kinds of file (one or more, and the columns), or straight into Excel; then where to save.
+        if (ExportFormatDialog.Ask(Owner, rows.Count) is not { } choice) return;
         var columns = ColumnPicker.Current;
+        if (choice.OpenInExcel) { WriteWorkbooks(sets, rows.Count, columns); return; }
+        var formats = choice.Formats;
         var folder = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         string stem, dir;
         if (formats.Count == 1)
@@ -503,7 +590,7 @@ public partial class ScanPage : UserControl
                 App.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
-            foreach (var j in jobs) Exporter.Export(j.Path, j.Rows, j.Format, TitleFor(j.Plan, j.Rows), columns);
+            foreach (var j in jobs) Exporter.Export(j.Path, j.Rows, j.Format, TitleFor(j.Plan, j.Rows), columns, choice.ExcelSheets);
             Settings.LastFolder = dir;
             var kinds = string.Join(", ", formats.Select(f => Exporter.Formats.First(x => x.Format == f).Ext.ToUpperInvariant()));
             _vm.Status = jobs.Count == 1 ? $"Exported {rows.Count} device(s) to {jobs[0].Path}"
@@ -530,7 +617,7 @@ public partial class ScanPage : UserControl
         if (sets == null) return;
         int count = sets.Sum(x => x.Rows.Count);
         if (count == 0) { _vm.Status = "Nothing to open yet."; return; }
-        anchor ??= WorkbookButton.IsVisible ? WorkbookButton : this;
+        anchor ??= this;
         ColumnPicker.Show(anchor, count, columns => WriteWorkbooks(sets, count, columns), anchor == this ? System.Windows.Controls.Primitives.PlacementMode.Center : System.Windows.Controls.Primitives.PlacementMode.Bottom);
     }
 
@@ -543,7 +630,7 @@ public partial class ScanPage : UserControl
             foreach (var (name, rows) in sets.Where(x => x.Rows.Count > 0))
             {
                 var path = Path.Combine(dir, $"Network scan {SafeName(name)} {DateTime.Now:yyyy-MM-dd HHmmss}.xlsx");
-                Exporter.Export(path, rows, ExportFormat.Excel, TitleFor(name, rows), columns);
+                Exporter.Export(path, rows, ExportFormat.Excel, TitleFor(name, rows), columns, Settings.ExcelSheets);
                 OpenFile(path);
             }
             _vm.Status = $"Opened {count} device(s) in Excel{(sets.Count > 1 ? $" ({sets.Count} workbooks)" : "")}. Use Save As in Excel to keep it.";

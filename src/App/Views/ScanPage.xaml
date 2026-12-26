@@ -1,6 +1,7 @@
 <UserControl x:Class="MultiNetScanner.Views.ScanPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:MultiNetScanner.Views"
 >
     <Grid Margin="20,16,20,12">
         <Grid.RowDefinitions>
@@ -43,7 +44,7 @@
                                   VerticalAlignment="Center" IsChecked="{Binding Workspace.StartAll}"
                                   Visibility="{Binding ShowStartAll, Converter={StaticResource BoolToVis}}"
                                   ToolTip="When ticked, pressing Scan here starts every scan plan tab at the same time, and Stop here stops them all. Each tab keeps its own results."/>
-                        <TextBlock Text="{Binding TargetsInfo}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                        <TextBlock v:RichText.Highlighted="{Binding TargetsInfo}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
                     </DockPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -125,8 +126,24 @@
             </Grid>
         </Border>
 
-        <!-- ═══ Filter bar ═══ -->
-        <Grid Grid.Row="1" Margin="0,12,0,6">
+        <!-- ═══ What was found, and Export Options ═══ -->
+        <DockPanel Grid.Row="1" Margin="2,12,0,0" LastChildFill="True">
+            <Button DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Click="Export_Click"
+                    ToolTip="Export what's shown: Text, CSV and PDF up front, every other format under More formats, or straight into Excel (Ctrl+E)">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="13" Foreground="{StaticResource NewBrush}"/>
+                    <TextBlock Text="Export Options" Margin="6,0,0,0"/>
+                </StackPanel>
+            </Button>
+            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="12,0,12,0"
+                       Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
+                <Run Text="{Binding VisibleCount, Mode=OneWay}"/><Run Text=" shown · "/><Run Text="{Binding AliveCount, Mode=OneWay}"/><Run Text=" live"/>
+            </TextBlock>
+            <TextBlock v:RichText.Highlighted="{Binding GlanceText}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <!-- ═══ Search, views, categories and filters ═══ -->
+        <Grid Grid.Row="2" Margin="0,8,0,6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="260"/>
                 <ColumnDefinition Width="*"/>
@@ -163,59 +180,33 @@
                 <Button Style="{StaticResource SubtleButton}" Click="Columns_Click" ToolTip="Choose columns">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE71D;"/>
                 </Button>
-                <Button x:Name="WorkbookButton" Style="{StaticResource SubtleButton}" Click="OpenInExcel_Click" ToolTip="Pick the columns, then open what's shown in Excel as a formatted workbook (Ctrl+Shift+E)">
+                <Button x:Name="CategoriesButton" Style="{StaticResource SubtleButton}" Click="Categories_Click" IsEnabled="{Binding HasResults}"
+                        ToolTip="Show only some kinds of device: tick one or more">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9F9;" FontSize="13"/>
-                        <TextBlock Text="Workbook Export" Margin="6,0,0,0"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xECA5;" FontSize="13" Foreground="{StaticResource CategoryBrush}"/>
+                        <TextBlock Text="Select Categories" Margin="6,0,0,0"/>
+                        <TextBlock Text="{Binding CategoriesCount}" Margin="6,0,0,0" FontWeight="SemiBold" Foreground="{StaticResource CategoryBrush}"
+                                   Visibility="{Binding CategoriesCount, Converter={StaticResource NotEmptyToVis}}"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource SubtleButton}" Click="Report_Click" ToolTip="Design a PDF report: pieces, charts, logo and colour, with a live preview (Ctrl+P)">
+                <Button x:Name="FiltersButton" Style="{StaticResource SubtleButton}" Click="Filters_Click"
+                        ToolTip="Show only, or hide, devices whose column holds some text. Every filter must match.">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xEA90;" FontSize="13"/>
-                        <TextBlock Text="Report Creator" Margin="6,0,0,0"/>
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource SubtleButton}" Click="Export_Click" ToolTip="Export what's shown as PDF, Word, text, CSV, HTML, XML, JSON or an IP list, with the columns you pick (Ctrl+E)">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="13"/>
-                        <TextBlock Text="Export" Margin="6,0,0,0"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE71C;" FontSize="13" Foreground="{StaticResource SuccessBrush}"/>
+                        <TextBlock Text="Set Filters" Margin="6,0,0,0"/>
+                        <TextBlock Text="{Binding FiltersCount}" Margin="6,0,0,0" FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}"
+                                   Visibility="{Binding FiltersCount, Converter={StaticResource NotEmptyToVis}}"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource SubtleButton}" Click="Clear_Click" ToolTip="Clear these results (the list of networks stays)"
                         IsEnabled="{Binding HasResults}">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE894;" FontSize="13"/>
-                        <TextBlock Text="Clear" Margin="6,0,0,0"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="13" Foreground="{StaticResource DangerBrush}"/>
+                        <TextBlock Text="Clear Results" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
         </Grid>
-
-        <!-- ═══ Device-type chips ═══ -->
-        <StackPanel Grid.Row="2">
-        <DockPanel Margin="2,2,0,4" Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
-            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="12,0,4,0">
-                <Run Text="{Binding VisibleCount, Mode=OneWay}"/><Run Text=" shown · "/><Run Text="{Binding AliveCount, Mode=OneWay}"/><Run Text=" live"/>
-            </TextBlock>
-            <TextBlock Text="{Binding GlanceText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-        </DockPanel>
-        <ItemsControl ItemsSource="{Binding TypeChips}" Margin="0,2,0,4">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <ToggleButton Style="{StaticResource Chip}" IsChecked="{Binding IsChecked}" ToolTip="Show only this kind of device">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Margin="0,0,6,0"/>
-                            <TextBlock Text="{Binding Name}"/>
-                            <TextBlock Text="{Binding Count}" Margin="6,0,0,0" FontWeight="SemiBold"/>
-                        </StackPanel>
-                    </ToggleButton>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        </StackPanel>
 
         <!-- ═══ Results + details ═══ -->
         <Grid Grid.Row="3">

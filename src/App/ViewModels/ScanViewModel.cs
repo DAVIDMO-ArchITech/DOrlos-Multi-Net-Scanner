@@ -17,6 +17,48 @@ public sealed partial class TypeChip : ObservableObject
     [ObservableProperty] private bool _isChecked;
 }
 
+/// <summary>
+/// One Set Filters rule: a column, some text, and whether to show only the devices whose column holds it or to hide them.
+/// Every rule must match for a device to be shown.
+/// </summary>
+public sealed partial class ColumnFilter : ObservableObject
+{
+    [ObservableProperty] private string _column = "Name";
+    [ObservableProperty] private string _text = "";
+    /// <summary>False: show only devices whose column contains the text. True: don't show them.</summary>
+    [ObservableProperty] private bool _exclude;
+
+    public bool Passes(HostResult h)
+    {
+        if (string.IsNullOrWhiteSpace(Text)) return true;
+        var value = ScanViewModel.FilterColumns.FirstOrDefault(c => c.Header == Column).Value?.Invoke(h) ?? "";
+        return Matches(value, Text) != Exclude;
+    }
+
+    /// <summary>
+    /// Partial, forgiving match: every word typed must appear somewhere in the value, in any order, case ignored.
+    /// Punctuation is ignored too, so "camparking" finds cam-parking and "000c9f" finds 00:00:0C:9F.
+    /// </summary>
+    public static bool Matches(string value, string typed)
+    {
+        var squashed = Squash(value);
+        foreach (var word in typed.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (value.Contains(word, StringComparison.OrdinalIgnoreCase)) continue;
+            var w = Squash(word);
+            if (w.Length == 0 || !squashed.Contains(w, StringComparison.Ordinal)) return false;
+        }
+        return true;
+    }
+
+    private static string Squash(string s)
+    {
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (var ch in s) if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
+        return sb.ToString();
+    }
+}
+
 /// <summary>One scan plan (a tab): its own networks, profile and options (a <see cref="ScanPlan"/>), and its own results.</summary>
 public sealed partial class ScanViewModel : ObservableObject
 {
@@ -28,6 +70,35 @@ public sealed partial class ScanViewModel : ObservableObject
     public ObservableCollection<HostResult> Hosts { get; } = new();
     public ICollectionView View { get; }
     public ObservableCollection<TypeChip> TypeChips { get; } = new();
+
+    /// <summary>The columns Set Filters can look in, named as in the device list.</summary>
+    public static readonly (string Header, Func<HostResult, string?> Value)[] FilterColumns =
+    [
+        ("Device type", h => h.DeviceTypeName), ("App Intelli", h => string.Join(" ", h.Badges.Select(b => b.Text))), ("IP address", h => h.Ip),
+        ("Maker", h => h.Vendor), ("Name", h => h.Name), ("MAC address", h => h.Mac), ("Switchport", h => h.LocationText), ("VLAN", h => h.VlanText),
+        ("Model", h => h.Model), ("OS", h => h.OsGuess), ("Open ports", h => h.OpenPortsText), ("Services", h => h.ServicesText), ("Web", h => h.WebText),
+        ("Shares", h => h.SharesText), ("Workgroup", h => h.Workgroup), ("User", h => h.LoggedOnUser), ("Subnet", h => h.Subnet),
+        ("Found by", h => h.FoundByText), ("Comment", h => h.Comment),
+    ];
+
+    /// <summary>Set Filters: every rule must match. Rules with no text are ignored until something is typed.</summary>
+    public ObservableCollection<ColumnFilter> Filters { get; } = new();
+    /// <summary>How many categories are ticked, for the Select Categories button ("" when none).</summary>
+    [ObservableProperty] private string _categoriesCount = "";
+    /// <summary>How many filters are in use, for the Set Filters button ("" when none).</summary>
+    [ObservableProperty] private string _filtersCount = "";
+
+    public ColumnFilter AddFilter(string column = "Name")
+    {
+        var f = new ColumnFilter { Column = column };
+        f.PropertyChanged += (_, _) => RefreshFilter();
+        Filters.Add(f);
+        return f;
+    }
+
+    public void RemoveFilter(ColumnFilter f) { if (Filters.Remove(f)) RefreshFilter(); }
+
+    public void ClearColumnFilters() { Filters.Clear(); RefreshFilter(); }
     public List<LocalNetwork> Networks { get; private set; } = LocalNetworks.Get();
 
     private readonly Dictionary<uint, HostResult> _byIp = new();
@@ -476,6 +547,9 @@ public sealed partial class ScanViewModel : ObservableObject
     {
         View.Refresh();
         VisibleCount = View.Cast<object>().Count();
+        int cats = TypeChips.Count(c => c.IsChecked), rules = Filters.Count(x => !string.IsNullOrWhiteSpace(x.Text));
+        CategoriesCount = cats > 0 ? cats.ToString() : "";
+        FiltersCount = rules > 0 ? rules.ToString() : "";
         UpdateGlance();
     }
 
@@ -503,6 +577,7 @@ public sealed partial class ScanViewModel : ObservableObject
         _suppressChipFilter = true;
         foreach (var c in TypeChips) c.IsChecked = false;
         _suppressChipFilter = false;
+        Filters.Clear();
         RefreshFilter();
     }
 
@@ -519,6 +594,7 @@ public sealed partial class ScanViewModel : ObservableObject
         }
         var chips = TypeChips.Where(c => c.IsChecked).Select(c => c.Type).ToHashSet();
         if (chips.Count > 0 && !chips.Contains(h.DeviceType)) return false;
+        foreach (var f in Filters) if (!f.Passes(h)) return false;
         if (string.IsNullOrWhiteSpace(Search)) return true;
         var hay = string.Join(" ", h.Ip, h.Name, h.Mac, h.Mac?.Replace(":", "-"), h.Vendor, h.DeviceTypeName, h.OpenPortsText, h.ServicesText, h.Comment,
                               h.DnsName, h.NetBiosName, h.MdnsName, h.Model, h.WebText, h.OsGuess, h.Workgroup, h.LoggedOnUser, h.SharesText, h.Subnet, h.BannersText);

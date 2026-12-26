@@ -89,10 +89,19 @@ public static class Exporter
     private static (string Header, Func<HostResult, string?> Value)[] Pick(IReadOnlyCollection<string>? columns) =>
         columns is null ? Columns : Columns.Where(c => columns.Contains(c.Header)).ToArray() is { Length: > 0 } picked ? picked : Columns;
 
-    /// <param name="columns">Which columns to include (by header), or null for all of them.</param>
-    public static void Export(string path, IReadOnlyList<HostResult> hosts, ExportFormat format, string title, IReadOnlyCollection<string>? columns = null)
+    /// <summary>How an Excel workbook spreads the devices: one sheet, a sheet per subnet, or a sheet per scan plan.</summary>
+    public static Func<HostResult, string>? SheetsBy(string? choice) => choice switch
     {
-        if (format == ExportFormat.Excel) { XlsxExport.Write(path, hosts, Pick(columns), title); return; }
+        "Subnet" => h => h.Subnet,
+        "Plan" => h => h.Plan,
+        _ => null,
+    };
+
+    /// <param name="columns">Which columns to include (by header), or null for all of them.</param>
+    /// <param name="excelSheets">Excel only: "One", "Subnet" or "Plan" (see <see cref="SheetsBy"/>).</param>
+    public static void Export(string path, IReadOnlyList<HostResult> hosts, ExportFormat format, string title, IReadOnlyCollection<string>? columns = null, string? excelSheets = null)
+    {
+        if (format == ExportFormat.Excel) { XlsxExport.Write(path, hosts, Pick(columns), title, SheetsBy(excelSheets)); return; }
         if (format == ExportFormat.Pdf) { ScanReport.Write(path, hosts, title); return; }
         if (format == ExportFormat.Word) { DocxExport.Write(path, hosts, Pick(columns ?? DefaultColumns), title); return; }
         File.WriteAllText(path, Render(hosts, format, title, columns), new UTF8Encoding(format is ExportFormat.Csv or ExportFormat.Tsv));

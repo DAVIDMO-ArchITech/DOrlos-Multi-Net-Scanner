@@ -18,6 +18,9 @@
             <SolidColorBrush x:Key="SuccessBrush" Color="#16A34A"/>
             <SolidColorBrush x:Key="DangerBrush" Color="#DC2626"/>
             <SolidColorBrush x:Key="WarningBrush" Color="#D97706"/>
+            <!-- Touches of colour on the Scan page: warnings in the summary line, the Select Categories icon -->
+            <SolidColorBrush x:Key="WarnTextBrush" Color="#EAB308"/>
+            <SolidColorBrush x:Key="CategoryBrush" Color="#A855F7"/>
             <LinearGradientBrush x:Key="BrandGradient" StartPoint="0,0" EndPoint="1,1">
                 <GradientStop Color="#06B6D4" Offset="0"/>
                 <GradientStop Color="#2563EB" Offset="1"/>
@@ -280,6 +283,37 @@
                                     <Setter TargetName="bd" Property="Background" Value="{StaticResource BrandBrush}"/>
                                     <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource BrandBrush}"/>
                                     <Setter Property="Foreground" Value="White"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- A large toggle for the main export formats (Text, CSV, PDF) -->
+            <Style x:Key="Tile" TargetType="ToggleButton">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                <Setter Property="Padding" Value="16,14"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="2">
+                                <ContentPresenter VerticalAlignment="Top"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{StaticResource BrandSoftBrush}"/>
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>

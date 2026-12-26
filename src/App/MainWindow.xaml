@@ -144,6 +144,14 @@
                             <TextBlock Text="Network Tools"/>
                         </StackPanel>
                     </RadioButton>
+                    <!-- Opens the report designer for the current scan tab; not a page, so it never stays selected -->
+                    <RadioButton x:Name="NavReport" Style="{StaticResource NavItem}" GroupName="report" Click="NavReport_Click"
+                                 ToolTip="Design a PDF report: pieces, charts, logo and colour, with a live preview (Ctrl+P)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xEA90;" Margin="0,0,12,0"/>
+                            <TextBlock Text="Report Creator"/>
+                        </StackPanel>
+                    </RadioButton>
                     <Border Height="1" Margin="18,10,18,10" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
                     <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Tag="settings" Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
