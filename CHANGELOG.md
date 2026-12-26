@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.30 (2026-12-26)
+
+- **Export Options in three columns.** **Plain Text** (.txt): plain text with every detail, raw text, IP list and IP:port list. **Spreadsheet** (.xlsx .csv .tsv .json .xml): Excel workbook with its sheet choice, CSV, tab-separated, JSON and XML. **Reports** (.pdf .docx .html): PDF report, Word document and HTML report. Each column has a large card on top: clicking it ticks that column's usual format (plain text, CSV or PDF), and clicking it again clears the column. Everything is visible at once; nothing is folded away.
+- **"Findings" instead of "worth a look" in the headline numbers** of the PDF and HTML reports. It counts every device the Worth a look section lists (Telnet open, plain-HTTP admin pages and so on), which is more than the app's "need a look" (warning tags such as an address conflict), so the two no longer read as the same count.
+- **Export Now in the Report Creator** (was Create PDF…). It opens the export window with just the Reports column: PDF report (with the design you're working on, ticked by default), Word document and HTML report, one or more. One kind asks for a file name; more ask for a folder and a name, and each adds its own extension. When it's saved, the designer closes and the report opens. It doesn't change what the main Export Options remembers.
+
 ## 2.0.29 (2026-12-26)
 
 - **App Intelli is now App Intelligence Detection (App.I.D.).** The column shows its full name, and "App.I.D." when it is narrowed or the window is small. Columns hidden under the old name stay hidden.

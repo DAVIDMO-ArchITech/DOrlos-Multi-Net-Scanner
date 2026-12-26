@@ -40,7 +40,7 @@ internal static class HtmlReport
               <div class="sub">{{E(string.Join(" · ", networks))}}{{(networks.Count > 0 ? " · " : "")}}{{DateTime.Now:dddd, d MMMM yyyy, HH:mm}}</div>
               <div class="cards">
             """);
-        foreach (var (v, l, cls) in new[] { (live.Count, "live devices", ""), (m.Identified, "identified", ""), (m.WithModel, "exact model", ""), (m.NewCount, "new on this network", "c-new"), (m.Flagged, "worth a look", "c-warn") })
+        foreach (var (v, l, cls) in new[] { (live.Count, "live devices", ""), (m.Identified, "identified", ""), (m.WithModel, "exact model", ""), (m.NewCount, "new on this network", "c-new"), (m.Flagged, "findings", "c-warn") })
             sb.Append($"<div class=\"card {cls}\"><b>{v}</b><span>{l}</span></div>");
         sb.Append("</div></header><main>");
 

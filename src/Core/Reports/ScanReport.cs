@@ -268,7 +268,7 @@ public static class ScanReport
         c.Item().Row(r =>
         {
             r.Spacing(10);
-            foreach (var (v, l) in new[] { (m.Hosts.Count, "live devices"), (m.Identified, "identified"), (m.WithModel, "exact model"), (m.NewCount, "new on this network"), (m.Flagged, "worth a look") })
+            foreach (var (v, l) in new[] { (m.Hosts.Count, "live devices"), (m.Identified, "identified"), (m.WithModel, "exact model"), (m.NewCount, "new on this network"), (m.Flagged, "findings") })
                 r.RelativeItem().Background(Soft).CornerRadius(6).Padding(10).Column(t =>
                 {
                     t.Item().Text(v.ToString("N0")).FontSize(20).Bold();
