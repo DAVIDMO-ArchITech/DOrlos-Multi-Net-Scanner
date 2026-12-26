@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.35 (2026-12-26)
+
+- **A new HTML report design.** The HTML export is now a network-intelligence dashboard, still one offline page:
+  - a banner with the scan's name, device count, subnets and scan time
+  - gauges for alive devices, ping replies, high confidence and open ports
+  - Device mix, Ping response and Top results charts (pick the field to rank by) that follow the filters
+  - a device inventory with search, subnet, type, status and findings filters, sortable columns and 30 devices a page
+  - every field of a device on click, grouped, plus a Field guide to what each column means
+  - a scanner CSV or TSV dropped on the page loads in its place
+  - a landscape print layout
+- Search in the HTML report matches like the app: every word must appear, partial words in any order, punctuation ignored.
+- The design is a separate template file in the app (report-template.html), filled with the chosen columns and the scan's name.
+
 ## 2.0.34 (2026-12-26)
 
 - **Services and apps on a computer count for very little.** When a server's own evidence makes the call, its database, mail, Plex, UniFi controller or net-snmp clues now add only 5 each, as a tie-breaker. On a box that shows it is a computer (Windows file sharing or Remote Desktop ports, a Bonjour computer record, Windows SNMP), the AirPlay, Android debug, Home Assistant and MQTT ports count 5 too, so a Mac with AirPlay receiver on or a PC running Home Assistant stays a computer. A PC running Home Assistant showed as Smart Home and now shows as PC. No device in the demo office changed.

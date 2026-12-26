@@ -28,6 +28,7 @@
   <ItemGroup>
     <!-- D.Orlo's logo: the report cover's default picture. -->
     <EmbeddedResource Include="..\App\Assets\app.png" LogicalName="MultiNetScanner.Core.logo.png" />
+    <EmbeddedResource Include="Scan\report-template.html" LogicalName="MultiNetScanner.Core.report-template.html" />
   </ItemGroup>
 
 </Project>
