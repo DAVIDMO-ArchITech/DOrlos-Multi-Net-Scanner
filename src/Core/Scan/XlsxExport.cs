@@ -7,6 +7,7 @@ namespace MultiNetScanner.Core;
 /// <summary>
 /// Writes a native Excel workbook (.xlsx, Office Open XML) with no external library:
 /// a Devices sheet (bold frozen header, filters, sized columns, real numbers), a Summary sheet and an Open ports sheet.
+/// The devices can be split over several sheets instead: one per subnet, or one per scan plan.
 /// </summary>
 public static class XlsxExport
 {
@@ -19,14 +20,24 @@ public static class XlsxExport
 
     private static readonly string[] NumericColumns = ["Ping ms", "TTL", "Packet loss %"];
 
-    public static void Write(string path, IReadOnlyList<HostResult> hosts, IReadOnlyList<(string Header, Func<HostResult, string?> Value)> columns, string title)
+    /// <param name="sheetBy">Null for one Devices sheet; otherwise the sheet each device goes on (its subnet, its scan plan).</param>
+    public static void Write(string path, IReadOnlyList<HostResult> hosts, IReadOnlyList<(string Header, Func<HostResult, string?> Value)> columns, string title,
+        Func<HostResult, string>? sheetBy = null)
     {
-        var sheets = new List<(string Name, string Xml)>
+        var groups = sheetBy == null ? [("Devices", hosts)]
+            : hosts.GroupBy(h => sheetBy(h) is { Length: > 0 } k ? k : "Other").OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+                   .Select(g => (g.Key, (IReadOnlyList<HostResult>)g.ToList())).ToList();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Summary", "Open ports" };
+        var sheets = new List<(string Name, string Xml)>();
+        var filters = new List<(int Sheet, string Name, int Rows)>();
+        foreach (var (key, rows) in groups)
         {
-            ("Devices", DevicesSheet(hosts, columns)),
-            ("Summary", SummarySheet(hosts, title)),
-            ("Open ports", PortsSheet(hosts)),
-        };
+            var name = SheetName(key, used);
+            filters.Add((sheets.Count, name, Math.Max(rows.Count + 1, 1)));
+            sheets.Add((name, DevicesSheet(rows, columns)));
+        }
+        sheets.Add(("Summary", SummarySheet(hosts, title)));
+        sheets.Add(("Open ports", PortsSheet(hosts)));
 
         using var fs = File.Create(path);
         using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
@@ -44,9 +55,11 @@ public static class XlsxExport
             Add(zip, $"xl/worksheets/sheet{i + 1}.xml", sheets[i].Xml);
         }
         wb.Append("</sheets>");
-        // The Devices sheet's filter range has to be named for Excel to show the filter buttons.
-        int lastRow = Math.Max(hosts.Count + 1, 1);
-        wb.Append($"""<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Devices!$A$1:${ColName(columns.Count - 1)}${lastRow}</definedName></definedNames>""");
+        // Each devices sheet's filter range has to be named for Excel to show the filter buttons.
+        wb.Append("<definedNames>");
+        foreach (var (i, name, lastRow) in filters)
+            wb.Append($"""<definedName name="_xlnm._FilterDatabase" localSheetId="{i}" hidden="1">'{Esc(name.Replace("'", "''"))}'!$A$1:${ColName(columns.Count - 1)}${lastRow}</definedName>""");
+        wb.Append("</definedNames>");
         wb.Append("</workbook>");
         rels.Append($"""<Relationship Id="rId{sheets.Count + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""");
         Add(zip, "xl/workbook.xml", wb.ToString());
@@ -55,6 +68,17 @@ public static class XlsxExport
     }
 
     // ── Sheets ────────────────────────────────────────────────────────────────
+
+    /// <summary>A sheet name Excel accepts: at most 31 characters, none of : \ / ? * [ ], and not used twice.</summary>
+    private static string SheetName(string key, HashSet<string> used)
+    {
+        var clean = new string(key.Select(c => ":\\/?*[]".Contains(c) ? '-' : c).ToArray()).Trim('\'', ' ');
+        if (clean.Length == 0) clean = "Devices";
+        if (clean.Length > 31) clean = clean[..31];
+        var name = clean;
+        for (int n = 2; !used.Add(name); n++) name = clean[..Math.Min(clean.Length, 31 - $" ({n})".Length)] + $" ({n})";
+        return name;
+    }
 
     private static string DevicesSheet(IReadOnlyList<HostResult> hosts, IReadOnlyList<(string Header, Func<HostResult, string?> Value)> columns)
     {

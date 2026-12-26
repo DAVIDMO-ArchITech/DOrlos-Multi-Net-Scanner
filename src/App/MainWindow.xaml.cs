@@ -278,6 +278,7 @@ public partial class MainWindow : Window
     private void Clear_Click(object sender, RoutedEventArgs e) { if (_vm.IsIdle) { _vm.Clear(); _vm.Status = "Cleared."; } }
 
     private void Report_Click(object sender, RoutedEventArgs e) { ShowScanPage(); _scanPage.Report(); }
+    private void NavReport_Click(object sender, RoutedEventArgs e) { NavReport.IsChecked = false; ShowScanPage(); _scanPage.Report(); }
 
     // ── Left menu: open until a scan starts, then hidden until its arrow is pressed ──
 

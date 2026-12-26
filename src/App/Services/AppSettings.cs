@@ -33,6 +33,8 @@ public sealed class AppSettings
     public List<string>? ExportColumns { get; set; }
     /// <summary>The format picked last time in Export, so it's ready next time.</summary>
     public string? LastExportFormat { get; set; }
+    /// <summary>How an Excel export spreads the devices: "One" sheet, a sheet per "Subnet" or per scan "Plan".</summary>
+    public string ExcelSheets { get; set; } = "One";
     public bool ShowDead { get; set; }
     public bool TrackNewDevices { get; set; }
     /// <summary>Flash the taskbar and chime once when a scan finds new devices while the app is in the background.</summary>

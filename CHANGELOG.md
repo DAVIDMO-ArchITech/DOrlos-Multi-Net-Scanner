@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.24 (2026-12-26)
+
+- **A bigger results list.** The type chips and the row of export buttons above the device list are gone, so the list starts higher and shows more devices. The summary line ("33 live · 33 identified · …") now has its numbers in colour and its warnings in amber.
+- **Select Categories.** One button opens a menu of every device category with its count. Tick one or more to show only those; "Show every category" clears them. The button shows how many are ticked.
+- **Set Filters.** Make your own filters on any column: pick the column, choose "Show only results that include" or "Don't show results that include", and type. Part of a word is enough, words can come in any order, and punctuation is ignored, so "cam park" finds cam-parking and "000c9f" finds 00:00:0C:9F. With more than one filter, every filter must match. The button shows how many filters are set, and Clear Results clears them too.
+- **Export Options is the one export button.** It opens the export window with Text, CSV and PDF up front as large choices, and "More formats" for Excel, Word, web page, raw text, TSV, XML, JSON and IP lists. "Open in Excel now" (was Workbook Export) is in the same window. Excel exports can put all devices on one sheet, a sheet per subnet, or a sheet per scan plan tab. There is no per-VLAN split, because a port can carry more than one VLAN.
+- **Report Creator moved to the left menu**, under Network Tools.
+
 ## 2.0.23 (2026-12-26)
 
 - **Timed scan.** Beside "Networks to scan" there is a new option: "Timed scan: scan again every 15 min", with a slider and a box for 5 to 90 minutes. After a scan finishes, the same networks are scanned again on that schedule while the app is open, and a countdown shows when the next one starts. Each one is a full scan, so a device that joins the network gets its NEW badge, and the doorbell rings if the app is in the background. Stopping a scan, unticking the box or closing the tab stops the timer. The setting is kept with each scan plan (and in Settings PlanBooks).
