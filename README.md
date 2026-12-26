@@ -8,6 +8,8 @@
 
 Cameras, IP phones, printers, UPSes, HVAC controllers, card readers, NAS boxes, TVs, phones and PCs are named, typed and linked to their maker. Then open them in Excel with one click.
 
+Built on **[D.Orlo's Network Engine](https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine)**, my open-source library that holds the discovery code and the MAC, device and port databases.
+
 [![Download](https://img.shields.io/badge/Download-Windows%20x64-0E7490?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases/latest)
 
 [![Latest release](https://img.shields.io/github/v/release/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner?color=06B6D4)](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/releases/latest)
@@ -15,6 +17,7 @@ Cameras, IP phones, printers, UPSes, HVAC controllers, card readers, NAS boxes, 
 [![License: MIT](https://img.shields.io/badge/License-MIT-6A717B)](LICENSE)
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![MAC database](https://img.shields.io/badge/MAC%20database-59%2C678%20blocks-2563EB)
+[![Built on D.Orlo's Network Engine](https://img.shields.io/badge/Built%20on-D.Orlo's%20Network%20Engine-7C3AED)](https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine)
 
 **[Track development](https://github.com/users/DAVIDMO-ArchITech/projects/1) · [Milestones](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/milestones) · [Verify your download](#verify-your-download)**
 
@@ -46,6 +49,14 @@ It replaces **D.Orlo's Multi-Net Inventory**, an earlier app that could only com
 <td width="50%"><img src="docs/images/custom-filters.png" alt="Custom Filters"><br><sub><b>Custom Filters</b> on any column: show only or don't show, all must match. Part of a word is enough, in any order: "cam park" finds cam-parking.</sub></td>
 </tr>
 <tr>
+<td width="50%"><img src="docs/images/app-id.png" alt="App Intelligence Detection tags and Why we think so"><br><sub><b>App Intelligence Detection (App.I.D.)</b>: tags for what each device runs and how it's connected, with CONFLICT and CHECK in red. <b>Why we think so</b> lists the evidence behind every device type.</sub></td>
+<td width="50%"><img src="docs/images/recurring-scan.png" alt="Enable Recurring Scan"><br><sub><b>Enable Recurring Scan</b> scans again every 5 to 90 minutes while you work on a device. <b>New Since Scan</b> and the <b>NEW</b> badge catch anything that joins, and the taskbar flashes if the app is in the background.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/switchport-vlan.png" alt="Switch port and VLAN in the details panel"><br><sub><b>Where is it?</b> Turn on read-only SNMP on your smart switches and each device shows its switch, port and VLAN, read from the switches' MAC address tables. VLAN IDs also come from tagged frames.</sub></td>
+<td width="50%"><img src="docs/images/printer-supplies.png" alt="Printer supplies in the details panel"><br><sub><b>Printers of any brand</b> answer the standard Printer MIB: model, serial, page count and every toner and drum level. No login needed.</sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/images/context-menu.png" alt="Right-click menu"><br><sub><b>Right-click any device</b> to open it in a browser, ping it, wake it up, rescan, copy, comment or restart it remotely.</sub></td>
 <td width="50%"><img src="docs/images/export-options.png" alt="Export Options"><br><sub><b>Export Options</b>: Plain Text, Spreadsheet and Reports side by side. Tick as many formats as you like; the <b>Data Output Selection Tool</b> picks the columns.</sub></td>
 </tr>
@@ -55,10 +66,10 @@ It replaces **D.Orlo's Multi-Net Inventory**, an earlier app that could only com
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/lookup.png" alt="MAC lookup"><br><sub><b>MAC lookup</b>: paste any number of MACs in any format, or search makers by name. No internet needed.</sub></td>
-<td width="50%"><img src="docs/images/device-history.png" alt="Device history and Wake-on-LAN"><br><sub><b>Device history</b>: every device ever seen, when it was first and last seen, and Wake-on-LAN by MAC.</sub></td>
+<td width="50%"><img src="docs/images/device-history.png" alt="Device history and Wake-on-LAN"><br><sub><b>Device history</b> (turn it on in Settings): every device ever seen, when it was first and last seen, and which ones went missing. Wake-on-LAN by MAC is on the same page.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/report-designer.png" alt="Report Creator"><br><sub><b>Report Creator</b>: click anything on the PDF page to edit it, drag pie, bar and gauge widgets onto the page, and build it from the live scan or a saved one.</sub></td>
+<td width="50%"><img src="docs/images/report-designer.png" alt="Report Creator"><br><sub><b>Report Creator</b>: click anything on the PDF page to edit it, drag widgets onto the page (they make room), pick the Modern or Classic look, and build it from the live scan or a saved one. <b>Export Now</b> saves the PDF.</sub></td>
 <td width="50%"><img src="docs/images/find-devices.png" alt="Find devices card"><br><sub><b>Find devices</b> without a full scan: neighbor table, ARP sweep, listening (LLDP/CDP) and one-address SNMP identify.</sub></td>
 </tr>
 <tr>
@@ -200,7 +211,7 @@ Each block also carries a **device type** where the maker tells you (Hikvision �
 - **MAC lookup** page: paste any number of MACs in any format, or search by maker name.
 - **Update from the internet** downloads the latest lists and rebuilds the database, with no app update needed. It asks first, because the result is one more file to keep with the app. **Use the built-in copy** switches back.
 
-The MAC database and the SNMP device database live in **[D.Orlo's Network Engine](https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine)**, an open-source library shared with my other network apps.
+The MAC database, the SNMP device database, the port database and the port lists all live in **[D.Orlo's Network Engine](https://github.com/DAVIDMO-ArchITech/DOrlos-Network-Engine)**, an open-source library shared with my other network apps. The engine holds the knowledge; this app decides how to use it.
 
 
 ## How it compares
