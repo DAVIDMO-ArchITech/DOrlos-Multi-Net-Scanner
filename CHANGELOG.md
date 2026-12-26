@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.43 (2026-12-26)
+
+- **The column picker has a Cancel button**, to the left of Confirm. Cancel and Escape close it without changing the columns; clicking outside it still keeps the ticks, as before.
+- **Export Options and Export Now: Cancel is on the left of Export.**
+
 ## 2.0.42 (2026-12-26)
 
 - The column picker's Default, All and None buttons are plain again: the accent tint made them look switched on.
