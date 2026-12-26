@@ -208,7 +208,10 @@ public static class ColumnPicker
         {
             int n = boxes.Count(b => b.IsChecked == true);
             confirm.IsEnabled = n > 0;
-            hint.Text = n == 0 ? "Tick at least one column." : $"{n} column{(n == 1 ? "" : "s")} ticked. Columns marked “default” are the ones ticked by default. Your choice is remembered.";
+            // The count in the accent, like the numbers in the main window's summary line.
+            RichText.SetHighlighted(hint, (n == 0 ? "No columns ticked: tick at least one." : $"{n} column{(n == 1 ? "" : "s")} ticked")
+                + "\nCheck or uncheck the data columns you want to include in or leave out of your reports and exports."
+                + "\nYour data column selections are remembered between sessions.");
         }
         foreach (var b in boxes) { b.Checked += (_, _) => Count(); b.Unchecked += (_, _) => Count(); }
         Button Set(string text, Func<string, bool> tick)
