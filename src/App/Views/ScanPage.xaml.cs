@@ -495,7 +495,8 @@ public partial class ScanPage : UserControl
 
     public void Report()
     {
-        if (!_vm.HasResults && !_vm.Workspace.Tabs.Any(t => t.HasResults)) { _vm.Status = "Scan first (or open a saved scan), then make a PDF report."; return; }
+        // With no results yet it still opens, on an empty report, so a design (logo, colours, pieces) can be made first.
+        if (!_vm.HasResults && !_vm.Workspace.Tabs.Any(t => t.HasResults)) { ReportDesigner.Open(Owner, [], _vm.Name); return; }
         if (ExportSets("Report Creator", out _) is not { Count: > 0 } sets) return;
         ReportDesigner.Open(Owner, sets[0].Rows, sets[0].Name);
     }
