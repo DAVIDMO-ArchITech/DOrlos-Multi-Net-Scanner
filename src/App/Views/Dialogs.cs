@@ -177,7 +177,7 @@ public static class ColumnPicker
 
         var root = new StackPanel { Width = 780 };   // wide enough for "App Intelligence Detection  default" on one line
         root.Children.Add(DialogUi.Text($"Columns for {deviceCount} device{(deviceCount == 1 ? "" : "s")}", 15, true));
-        // Default / All / None sit above the hint, tinted in the accent so they stand out.
+        // Default / All / None sit above the hint (plain buttons: a tint read as "this one is on").
         var presets = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
         root.Children.Add(presets);
         var hint = DialogUi.Text("", 12);
@@ -218,9 +218,6 @@ public static class ColumnPicker
         {
             var b = DialogUi.Secondary(text);
             b.Margin = new Thickness(0, 0, 8, 0);
-            var accent = (Application.Current.TryFindResource("AccentBrush") as System.Windows.Media.SolidColorBrush)?.Color ?? System.Windows.Media.Color.FromRgb(0x06, 0xB6, 0xD4);
-            b.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x38, accent.R, accent.G, accent.B));
-            b.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x99, accent.R, accent.G, accent.B));
             b.Click += (_, _) => { foreach (var x in boxes) x.IsChecked = tick((string)x.Tag); };
             return b;
         }
