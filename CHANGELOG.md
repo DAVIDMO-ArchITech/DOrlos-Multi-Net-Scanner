@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.31 (2026-12-26)
+
+- **Export Options, laid out in steps.** "Exporting 33 Devices" heads the window, then "Select the data you want to export" with the **Column Selection Tool** (was Columns…) on the right and how many columns are chosen, then "Select your preferred output formats below, multiple selections are permitted" over the three columns.
+- **Each output type switches on and off.** Clicking Plain Text, Spreadsheet or Reports switches that column on (its usual format ready: plain text, CSV or PDF); while a column is off, its options are greyed out and nothing in it is exported. Unticking a column's last format switches it off. **Plain Text is the only one on at first**, and after that the window remembers your last choice.
+- **Two report buttons under Reports:** **Load a Saved Report Template…** opens a report design saved as a .mnreport file and the PDF uses it from then on (the current design is named above the buttons), and **Edit this Report Now** opens the Report Creator on the devices being exported.
+- The Report Creator's **Export Now** has the same layout with just the Reports column.
+
 ## 2.0.30 (2026-12-26)
 
 - **Export Options in three columns.** **Plain Text** (.txt): plain text with every detail, raw text, IP list and IP:port list. **Spreadsheet** (.xlsx .csv .tsv .json .xml): Excel workbook with its sheet choice, CSV, tab-separated, JSON and XML. **Reports** (.pdf .docx .html): PDF report, Word document and HTML report. Each column has a large card on top: clicking it ticks that column's usual format (plain text, CSV or PDF), and clicking it again clears the column. Everything is visible at once; nothing is folded away.

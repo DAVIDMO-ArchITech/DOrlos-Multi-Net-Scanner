@@ -556,6 +556,7 @@ public partial class ScanPage : UserControl
         // Which kinds of file (one or more, and the columns), or straight into Excel; then where to save.
         if (ExportFormatDialog.Ask(Owner, rows.Count) is not { } choice) return;
         var columns = ColumnPicker.Current;
+        if (choice.EditReport) { ReportDesigner.Open(Owner, rows, sets.Count == 1 ? sets[0].Name : "All scan plans", ReportSource()); return; }
         if (choice.OpenInExcel) { WriteWorkbooks(sets, rows.Count, columns); return; }
         var formats = choice.Formats;
         var folder = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
