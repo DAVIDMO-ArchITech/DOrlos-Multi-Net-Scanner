@@ -26,13 +26,13 @@ public sealed class FitLabel : Decorator
     protected override Size MeasureOverride(Size constraint)
     {
         var full = Full ?? "";
-        bool fits = double.IsInfinity(constraint.Width) || Width(full) <= constraint.Width;
+        bool fits = double.IsInfinity(constraint.Width) || TextWidth(full) <= constraint.Width;
         var want = fits || string.IsNullOrEmpty(Short) ? full : Short;
         if (_text.Text != want) _text.Text = want;
         return base.MeasureOverride(constraint);
     }
 
-    private double Width(string text) =>
+    private double TextWidth(string text) =>
         new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection, new Typeface(_text.FontFamily, _text.FontStyle, _text.FontWeight, _text.FontStretch),
             _text.FontSize, _text.Foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip).WidthIncludingTrailingWhitespace;
 }
