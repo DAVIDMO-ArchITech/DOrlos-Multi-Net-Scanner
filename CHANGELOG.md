@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.33 (2026-12-26)
+
+- **Running a service no longer makes a device a server.** Software can run on any laptop: a database port (SQL Server, MySQL, PostgreSQL, MongoDB, Redis, Elasticsearch), mail ports, Plex, the UniFi Network application or net-snmp. These now only back up a Server call that the machine itself supports (Windows Server, server hardware such as PowerEdge or ProLiant, domain controller ports, server-style names), and never make one on their own. A laptop with MySQL open showed as Server and now shows as PC; a Windows Server running SQL still shows as Server. No device in the demo office changed.
+
 ## 2.0.32 (2026-12-26)
 
 - **PCs running IIS are no longer called servers.** A laptop with IIS switched on answers web requests with "Server: Microsoft-IIS/10.0", and that word alone outweighed its maker and TTL, so it showed as Server. Microsoft-IIS no longer counts toward Server. An open web port never counted toward Server, and Windows Server, domain controller, database and mail evidence still do.
