@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.44 (2026-12-26)
+
+- **The column picker shows which set is ticked.** Default, All or None gets an accent outline while the ticked columns are exactly that set; ticking or unticking a column updates it at once, and no button is outlined for your own mix.
+
 ## 2.0.43 (2026-12-26)
 
 - **The column picker has a Cancel button**, to the left of Confirm. Cancel and Escape close it without changing the columns; clicking outside it still keeps the ticks, as before.

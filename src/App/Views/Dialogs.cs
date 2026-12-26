@@ -204,9 +204,19 @@ public static class ColumnPicker
         root.Children.Add(new ScrollViewer { Content = grid, MaxHeight = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
 
         var confirm = DialogUi.Primary("Confirm", isDefault: false);
+        var presetButtons = new List<(Button Button, Func<string, bool> Tick)>();
+        var accent = Application.Current.TryFindResource("AccentBrush") as System.Windows.Media.Brush;
         void Count()
         {
             int n = boxes.Count(b => b.IsChecked == true);
+            // The preset whose columns are exactly the ticked ones gets an accent outline; none is outlined for a custom mix.
+            foreach (var (button, tick) in presetButtons)
+            {
+                bool match = boxes.All(x => (x.IsChecked == true) == tick((string)x.Tag));
+                if (match && accent != null) { button.BorderBrush = accent; button.BorderThickness = new Thickness(2); }
+                else { button.ClearValue(Control.BorderBrushProperty); button.ClearValue(Control.BorderThicknessProperty); }
+                button.ToolTip = match ? "The ticked columns are exactly this set" : null;
+            }
             confirm.IsEnabled = n > 0;
             // The count in the accent, like the numbers in the main window's summary line.
             RichText.SetHighlighted(hint, (n == 0 ? "No columns ticked: tick at least one." : $"{n} column{(n == 1 ? "" : "s")} ticked")
@@ -219,6 +229,7 @@ public static class ColumnPicker
             var b = DialogUi.Secondary(text);
             b.Margin = new Thickness(0, 0, 8, 0);
             b.Click += (_, _) => { foreach (var x in boxes) x.IsChecked = tick((string)x.Tag); };
+            presetButtons.Add((b, tick));
             return b;
         }
         var bottom = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
