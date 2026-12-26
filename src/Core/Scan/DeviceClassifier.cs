@@ -135,6 +135,10 @@ public static class DeviceClassifier
         var p = h.OpenPorts.ToHashSet();
         bool Has(params int[] ports) => ports.All(p.Contains);
         bool Any(params int[] ports) => ports.Any(p.Contains);
+        // Apps a computer runs open these ports too (a Mac answers AirPlay, a PC runs Home Assistant or an MQTT broker):
+        // on a box that already shows it is a computer they are only a faint hint.
+        bool computer = Any(135, 139, 445, 3389) || h.Discovery.Any(d => d.Kind == "computer") || h.Snmp?.ObjectId?.StartsWith("1.3.6.1.4.1.311.") == true;
+        int App(int weight) => computer ? AppWeight : weight;
         if (Any(9100, 515) || Has(631) && !Any(22, 445)) v.Add(DeviceType.Printer, 60, "printer ports open (9100/515/631)");
         if (Any(37777, 34567)) v.Add(DeviceType.Nvr, 55, "camera recorder port open");
         if (p.Contains(554) && !Any(445, 3389, 7000, 8008)) v.Add(DeviceType.SecurityCamera, 40, "RTSP video stream port open (554)");
@@ -145,15 +149,15 @@ public static class DeviceClassifier
         if (Any(1433, 1521, 3306, 5432, 27017, 6379, 9200)) services.Add((40, "database server port open"));
         if (Any(25, 110, 143, 993, 995) && p.Contains(443)) services.Add((30, "mail server ports"));
         if (p.Contains(62078)) v.Add(DeviceType.PhoneTablet, 80, "iPhone/iPad sync port (62078)");
-        if (p.Contains(5555)) v.Add(DeviceType.TvMedia, 25, "Android debug port (5555)");
+        if (p.Contains(5555)) v.Add(DeviceType.TvMedia, App(25), "Android debug port (5555)");
         if (Any(8008, 8009)) v.Add(DeviceType.TvMedia, 50, "Chromecast / Google Cast ports");
         if (Any(6466, 6467)) v.Add(DeviceType.TvMedia, 55, "Android TV remote ports");
-        if (p.Contains(7000) && p.Contains(5000)) v.Add(DeviceType.TvMedia, 30, "AirPlay ports");
+        if (p.Contains(7000) && p.Contains(5000)) v.Add(DeviceType.TvMedia, App(30), "AirPlay ports");
         if (Any(3074)) v.Add(DeviceType.GameConsole, 50, "Xbox Live port");
         if (Any(9295)) v.Add(DeviceType.GameConsole, 50, "PlayStation remote play port");
-        if (p.Contains(8123)) v.Add(DeviceType.SmartHome, 60, "Home Assistant port (8123)");
+        if (p.Contains(8123)) v.Add(DeviceType.SmartHome, App(60), "Home Assistant port (8123)");
         if (Any(6668, 6669)) v.Add(DeviceType.SmartHome, 55, "Tuya smart-device port (6668)");
-        if (Any(1883, 8883)) v.Add(DeviceType.SmartHome, 30, "MQTT (smart-home messaging) port");
+        if (Any(1883, 8883)) v.Add(DeviceType.SmartHome, App(30), "MQTT (smart-home messaging) port");
         if (Any(502, 102, 44818, 20000)) v.Add(DeviceType.Industrial, 55, "industrial control port (Modbus/S7/EtherNet-IP/DNP3)");
         if (Any(8291, 8728)) v.Add(DeviceType.Router, 70, "MikroTik management ports");
         if (p.Contains(10001)) v.Add(DeviceType.NetworkEquipment, 25, "Ubiquiti discovery port");
@@ -178,7 +182,7 @@ public static class DeviceClassifier
         }
 
         foreach (var b in h.Banners.Values) TextVotes(v, b, 30, "service greeting");
-        if (v.Map.ContainsKey(DeviceType.Server)) foreach (var (w, r) in services) v.Add(DeviceType.Server, w, r);
+        if (v.Map.ContainsKey(DeviceType.Server)) foreach (var (_, r) in services) v.Add(DeviceType.Server, AppWeight, r);
 
         h.OsGuess = h.IsThisPc ? System.Runtime.InteropServices.RuntimeInformation.OSDescription : GuessOs(h);
 
@@ -204,6 +208,8 @@ public static class DeviceClassifier
 
     // A clue this strong lets the winner take the votes of the type it is often mistaken for.
     private const int FirewallFolds = 45, NvrFolds = 55;
+    // What a service or app running on a computer is worth: a tie-breaker, never the deciding vote.
+    private const int AppWeight = 5;
 
     /// <summary>
     /// True when a vote for <paramref name="t"/> counted toward the device's type: its own votes, plus the votes
