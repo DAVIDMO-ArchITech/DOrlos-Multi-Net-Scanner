@@ -175,10 +175,13 @@ public static class ColumnPicker
         var defaults = new HashSet<string>(Exporter.DefaultColumns);
         var chosen = new HashSet<string>(Current);
 
-        var root = new StackPanel { Width = 640 };
+        var root = new StackPanel { Width = 780 };   // wide enough for "App Intelligence Detection  default" on one line
         root.Children.Add(DialogUi.Text($"Columns for {deviceCount} device{(deviceCount == 1 ? "" : "s")}", 15, true));
+        // Default / All / None sit above the hint, tinted in the accent so they stand out.
+        var presets = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+        root.Children.Add(presets);
         var hint = DialogUi.Text("", 12);
-        hint.Margin = new Thickness(0, 4, 0, 10);
+        hint.Margin = new Thickness(0, 10, 0, 10);
         hint.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         root.Children.Add(hint);
 
@@ -205,20 +208,23 @@ public static class ColumnPicker
         {
             int n = boxes.Count(b => b.IsChecked == true);
             confirm.IsEnabled = n > 0;
-            hint.Text = n == 0 ? "Tick at least one column." : $"{n} column{(n == 1 ? "" : "s")} ticked. Columns marked “usual” are the ones ticked by default. Your choice is remembered.";
+            hint.Text = n == 0 ? "Tick at least one column." : $"{n} column{(n == 1 ? "" : "s")} ticked. Columns marked “default” are the ones ticked by default. Your choice is remembered.";
         }
         foreach (var b in boxes) { b.Checked += (_, _) => Count(); b.Unchecked += (_, _) => Count(); }
         Button Set(string text, Func<string, bool> tick)
         {
             var b = DialogUi.Secondary(text);
             b.Margin = new Thickness(0, 0, 8, 0);
+            var accent = (Application.Current.TryFindResource("AccentBrush") as System.Windows.Media.SolidColorBrush)?.Color ?? System.Windows.Media.Color.FromRgb(0x06, 0xB6, 0xD4);
+            b.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x38, accent.R, accent.G, accent.B));
+            b.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x99, accent.R, accent.G, accent.B));
             b.Click += (_, _) => { foreach (var x in boxes) x.IsChecked = tick((string)x.Tag); };
             return b;
         }
         var bottom = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
         DockPanel.SetDock(confirm, Dock.Right);
         bottom.Children.Add(confirm);
-        foreach (var b in new[] { Set("Default Columns", defaults.Contains), Set("All", _ => true), Set("None", _ => false) }) bottom.Children.Add(b);
+        foreach (var b in new[] { Set("Default", defaults.Contains), Set("All", _ => true), Set("None", _ => false) }) presets.Children.Add(b);
         root.Children.Add(bottom);
         Count();
 
@@ -339,7 +345,7 @@ public static class ExportFormatDialog
 
         // ── The data: which columns go in ──
         var dataRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
-        var columnsButton = DialogUi.Primary("Column Selection Tool", isDefault: false);
+        var columnsButton = DialogUi.Primary("Data Output Selection Tool", isDefault: false);
         columnsButton.Margin = new Thickness(32, 0, 0, 0);
         columnsButton.FontSize = 15;
         columnsButton.Padding = new Thickness(20, 8, 20, 8);

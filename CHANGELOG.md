@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.40 (2026-12-26)
+
+- **Data Output Selection Tool.** Export Options' Column Selection Tool is renamed Data Output Selection Tool.
+- **Column picker presets on top.** **Default**, **All** and **None** (were Default Columns, All, None at the bottom beside Confirm) now sit under the heading, above the count, tinted in the accent colour so they stand out. The count line says columns marked “default” (was “usual”).
+- The picker is a little wider, so "App Intelligence Detection" shows its "default" tag instead of cutting it off.
+
 ## 2.0.39 (2026-12-26)
 
 - **Export Options: Open in Excel now removed.** The window ends with Export and Cancel. Opening the devices straight in Excel without saving is still File > Workbook Export… (Ctrl+Shift+E).
