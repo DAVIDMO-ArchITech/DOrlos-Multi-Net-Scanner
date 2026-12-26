@@ -313,7 +313,7 @@ The same /24 home network (18 devices: router, printer, PC, laptops, phones, Rok
 | Shared folders / logged-on user | Yes / Yes | Yes / Yes | No / via NetBIOS info |
 | NEW devices / missing devices | **Yes** | No | No |
 | Wake-on-LAN / remote shutdown / "open with" | Yes / Yes / Yes | Yes / Yes / Yes | No / No / Yes |
-| Exports | **PDF report, Word, Excel .xlsx (3 sheets)**, CSV, TSV, HTML, JSON, XML, TXT, IP lists | CSV, HTML, XML | CSV, TXT, XML, IP:port |
+| Exports | **PDF report, Word, Excel .xlsx (3 sheets)**, CSV, TSV, HTML, JSON, XML, TXT, IP list, IP:port list | CSV, HTML, XML | CSV, TXT, XML, IP:port |
 | Imports the other two's reports | **Yes, merged into one view** | No | No |
 | Command line | Yes | Yes | Yes |
 | Free / open source | **Yes / MIT** | Free / closed | Yes / GPL-2.0 |
