@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.45 (2026-12-26)
+
+- **A deeper, richer dark theme.** The dark theme no longer looks washed out:
+  - near-black menu bar and left menu (#0C0C0C)
+  - a dark page and status bar (#141414)
+  - darker cards (#1F1F1F)
+  - controls, the results list and its header darken with them
+
+  The cyan accent and white text stand out more. Light mode is unchanged, and the System theme follows Windows when it switches between light and dark while the app runs.
+
 ## 2.0.44 (2026-12-26)
 
 - **The column picker shows which set is ticked.** Default, All or None gets an accent outline while the ticked columns are exactly that set; ticking or unticking a column updates it at once, and no button is outlined for your own mix.
