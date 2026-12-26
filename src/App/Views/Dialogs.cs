@@ -269,7 +269,7 @@ public sealed record ExportChoice(List<ExportFormat> Formats, bool OpenInExcel, 
 /// <summary>
 /// Export Options: three columns, Plain Text, Spreadsheet and Reports, each a large card over its formats. A card ticks
 /// its column's usual format (plain text, CSV, PDF), or clears the column when something in it is ticked. Also the
-/// columns for the column-based formats, and "Open in Excel now" (what Workbook Export did).
+/// columns for the column-based formats.
 /// </summary>
 public static class ExportFormatDialog
 {
@@ -453,13 +453,9 @@ public static class ExportFormatDialog
         }
         root.Children.Add(grid);
 
-        // ── Open in Excel now, Export, Cancel ──
-        bool openInExcel = false;
-        var excelNow = DialogUi.Secondary("Open in Excel now");
-        excelNow.ToolTip = "Open the devices in Excel straight away as a formatted workbook, with no Save dialog (Ctrl+Shift+E). Use Save As in Excel to keep it.";
-        excelNow.Click += (_, _) => { openInExcel = true; w.DialogResult = true; };
+        // ── Export, Cancel ── (opening straight in Excel is Ctrl+Shift+E on the results)
         ok.Click += (_, _) => w.DialogResult = true;
-        var buttons = reportsOnly ? DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true)) : DialogUi.Buttons(excelNow, ok, DialogUi.Secondary("Cancel", true));
+        var buttons = DialogUi.Buttons(ok, DialogUi.Secondary("Cancel", true));
         buttons.Margin = new Thickness(0, 22, 0, 0);
         root.Children.Add(buttons);
         Changed();
@@ -469,7 +465,6 @@ public static class ExportFormatDialog
         settings.ExcelSheets = sheetKey;
         if (editReport) { settings.Save(); return new ExportChoice([], false, sheetKey, EditReport: true); }
         var picked = picks.Where(x => x.On()).Select(x => x.Format).ToList();
-        if (openInExcel) { settings.Save(); return new ExportChoice([ExportFormat.Excel], true, sheetKey); }
         if (picked.Count == 0) return null;
         if (!reportsOnly) settings.LastExportChoice = string.Join(",", picked);
         settings.Save();
