@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.37 (2026-12-26)
+
+- **The HTML report's inventory shows the columns you picked.** Column Selection Tool now decides the table's columns as well as each device's details; with many columns the table scrolls sideways. The vendor shows under the name only when Vendor is picked but has no column of its own. App Intelligence Detection is headed App.I.D. and shows its tags as badges, with CONFLICT and CHECK in red.
+- **The report's gauges and charts no longer depend on the columns picked.** Status, confidence, device type, model, ping, packet loss, open ports, services, subnet, scan plan and scan time always go in the report for them (nothing personal: no names, users or MAC addresses), so High confidence and the ping chart show even when those columns aren't picked.
+
 ## 2.0.36 (2026-12-26)
 
 - **App Intelligence Detection and Switchport fit their contents.** App Intelligence Detection is now only as wide as the longest set of tags in the results (every row, not just those on screen), so its header reads App.I.D. Switchport is as wide as the longest switch and port ("core-sw1 port Gi1/0/7"). A longer note after the port, such as "(2 devices on this port, behind …)", ends in … and shows in full on hover and in the details panel. Both refit as results come in, and can still be dragged wider.

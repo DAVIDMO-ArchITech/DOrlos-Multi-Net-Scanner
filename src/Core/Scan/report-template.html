@@ -36,6 +36,8 @@ footer{display:flex;margin:20px 0}footer a{color:inherit}dialog{width:min(760px,
 </main><dialog id="modal"><div class="row"><h2 id="caption"></h2><button onclick="this.closest('dialog').close()">Close ×</button></div><div id="details"></div></dialog>
 <!-- Integration: replace only the JSON inside #scan-data with an array of objects keyed by Exporter.ColumnNames. Use System.Text.Json default escaping (escape literal less-than signs). -->
 <script type="application/json" id="scan-data">[]</script>
+<!-- The columns the user picked, in order, for the inventory table; empty shows a standard set. -->
+<script type="application/json" id="scan-columns">[]</script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -55,7 +57,7 @@ const palette=['#2169ed','#11b5ad','#8863e8','#ffa947','#43b7ec','#ef739a','#637
 const fmt=n=>n.toLocaleString('en-US'), pct=(n,d)=>d?Math.round(n*100/d)+'%':'—';
 const parts=(r,k)=>[...new Set(val(r,k).split(k==='Found by'?/\s*\+\s*/:/[,;]+/).map(x=>x.trim()).filter(Boolean))];
 const listKeys=['Open ports','Filtered ports','Services','Found by','App Intelligence Detection'];
-let all=[],view=[],fields=[],page=0,sort='IP',dir=1;
+let all=[],view=[],fields=[],shown=[],page=0,sort='IP',dir=1;
 const size=30, coll=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
 function csv(text){
  text=text.replace(/^\uFEFF/,'');
@@ -123,8 +125,8 @@ const reviews={'100% ping loss':r=>num(r,'Packet loss %')===100,'Any packet loss
 function options(id,items,label){
  $(id).replaceChildren(...(label?[new Option(label,'')]:[]),...items.map(x=>new Option(x,x)));
 }
-function load(data){
- all=data;fields=[...new Set(all.flatMap(Object.keys))];
+function load(data,columns=[]){
+ all=data;fields=[...new Set(all.flatMap(Object.keys))];shown=columns.filter(k=>fields.includes(k));
  for(let [id,k,label] of [['type','Device type','All types'],['status','Status','All statuses'],['subnet','Subnet','All subnets']])options(id,counts(all,k).map(x=>x[0]),label);
  options('review',Object.keys(reviews).filter(k=>all.some(reviews[k])),'All findings');
  let dims=['Services','Open ports','Vendor','Found by','Confidence','OS guess','Subnet','Filtered ports','App Intelligence Detection','VLAN','Vendor country','Model','Scan','Device type','Status'].filter(k=>all.some(r=>val(r,k)));
@@ -148,20 +150,25 @@ function cell(r,k){
  let x=val(r,k),s=esc(x);
  if(!x)return '—';
  if(k==='Status'||k==='Confidence')return '<span class="badge '+(['High','Alive'].includes(x)?'good':x==='Dead'?'bad':x==='Low'?'warn':'')+'">'+s+'</span>';
+ if(k==='App Intelligence Detection')return parts(r,k).map(t=>'<span class="badge '+(/CONFLICT|CHECK/.test(t)?'bad':'good')+'">'+esc(t)+'</span>').join(' ');
  if(k==='Open ports'){let p=parts(r,k);return p.slice(0,3).map(t=>'<span class="port">'+esc(t)+'</span>').join('')+(p.length>3?' +'+(p.length-3):'')}
  if(k==='Ping ms')return s+' ms';
  return s;
 }
-function table(printing=false){
+function standard(){
  let cols=['IP','Name','Device type','Status','Confidence','Ping ms','Open ports'].filter(k=>fields.includes(k));
  for(let k of fields)if(cols.length<6&&!cols.includes(k)&&k!=='Vendor')cols.push(k);
  if(!cols.includes('Name')&&fields.includes('Vendor'))cols.push('Vendor');
- if(!cols.length)cols=fields.length?fields:['IP'];
+ return cols.length?cols:fields.length?fields:['IP'];
+}
+function table(printing=false){
+ let cols=shown.length?shown:standard();
+ let vendorUnder=cols.includes('Name')&&!cols.includes('Vendor')&&fields.includes('Vendor');
  let start=printing?0:page*size,end=printing?view.length:Math.min(start+size,view.length);
  $('total').textContent=fmt(view.length)+(view.length===all.length?'':' of '+fmt(all.length));
- $('head').innerHTML='<tr>'+cols.map((k,i)=>'<th><button data-col="'+i+'">'+esc(k==='Name'?'Name / Vendor':k==='Ping ms'?'Ping':k)+(k===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'<th></th></tr>';
+ $('head').innerHTML='<tr>'+cols.map((k,i)=>'<th><button data-col="'+i+'">'+esc(k==='Name'&&vendorUnder?'Name / Vendor':k==='Ping ms'?'Ping':k==='App Intelligence Detection'?'App.I.D.':k)+(k===sort?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')+'<th></th></tr>';
  $('head').onclick=e=>{let i=e.target.dataset.col;if(i!=null){dir=sort===cols[i]?-dir:1;sort=cols[i];page=0;order()}};
- $('rows').innerHTML=view.slice(start,end).map((r,i)=>'<tr data-index="'+(start+i)+'">'+cols.map((k,j)=>'<td title="'+esc(val(r,k))+'">'+(j===0?'<button class="link">'+(val(r,k)?cell(r,k):'Details')+'</button>':cell(r,k))+(k==='Name'?'<small>'+esc(val(r,'Vendor'))+'</small>':'')+'</td>').join('')+'<td>›</td></tr>').join('')||'<tr><td colspan="12">'+(all.length?'No devices match these filters.':'Drop a scanner CSV here to populate this report.')+'</td></tr>';
+ $('rows').innerHTML=view.slice(start,end).map((r,i)=>'<tr data-index="'+(start+i)+'">'+cols.map((k,j)=>'<td title="'+esc(val(r,k))+'">'+(j===0?'<button class="link">'+(val(r,k)?cell(r,k):'Details')+'</button>':cell(r,k))+(k==='Name'&&vendorUnder?'<small>'+esc(val(r,'Vendor'))+'</small>':'')+'</td>').join('')+'<td>›</td></tr>').join('')||'<tr><td colspan="'+(cols.length+1)+'">'+(all.length?'No devices match these filters.':'Drop a scanner CSV here to populate this report.')+'</td></tr>';
  $('range').textContent=view.length?fmt(start+1)+'–'+fmt(end)+' of '+fmt(view.length)+' · Select a device for all fields':'';
  $('prev').disabled=!page;$('next').disabled=end>=view.length;
 }
@@ -184,5 +191,5 @@ document.addEventListener('drop',async e=>{
  catch(err){$('message').textContent=err.message+' Previous report retained.'}
 });
 onbeforeprint=()=>table(true);onafterprint=()=>table();
-mesh();load(JSON.parse($('scan-data').textContent));
+mesh();load(JSON.parse($('scan-data').textContent),JSON.parse($('scan-columns').textContent));
 </script></body></html>
