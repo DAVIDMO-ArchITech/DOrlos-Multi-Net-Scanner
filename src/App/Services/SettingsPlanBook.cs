@@ -8,6 +8,7 @@ namespace MultiNetScanner.Services;
 /// The Settings PlanBook: the app's master settings as one file (.planbook) to back up, share or move to another PC.
 /// It holds every scan plan (networks, profile and options per tab) and the app-wide preferences. It never holds
 /// device comments, device history or window positions: those describe your network or this PC, not settings.
+/// It never holds SNMP communities or passwords either, because it is made to be shared: each PC keeps its own.
 /// </summary>
 public sealed class SettingsPlanBook
 {
@@ -37,13 +38,16 @@ public sealed class SettingsPlanBook
 
     public static SettingsPlanBook From(AppSettings s) => new()
     {
-        Plans = s.Plans, StartAll = s.StartAllTabs, Theme = s.Theme, Favorites = s.Favorites, Openers = s.Openers,
+        Plans = s.Plans.Select(p => p.ForSharing()).ToList(), StartAll = s.StartAllTabs, Theme = s.Theme, Favorites = s.Favorites, Openers = s.Openers,
         HiddenColumns = s.HiddenColumns, ShowDead = s.ShowDead, TrackNewDevices = s.TrackNewDevices, ShowDetails = s.ShowDetails,
     };
 
     /// <summary>Puts this book's settings into the app's settings (comments, history and window state are kept).</summary>
     public void ApplyTo(AppSettings s)
     {
+        // Books carry no communities: a plan without one uses the communities this PC already had.
+        var mine = s.Plans.FirstOrDefault()?.Options.SnmpCommunity is { Length: > 0 } c ? c : "public";
+        foreach (var p in Plans.Where(p => string.IsNullOrWhiteSpace(p.Options.SnmpCommunity))) p.Options.SnmpCommunity = mine;
         s.Plans = Plans; s.StartAllTabs = StartAll; s.Theme = Theme; s.Favorites = Favorites;
         if (Openers.Count > 0) s.Openers = Openers;
         s.HiddenColumns = HiddenColumns; s.ShowDead = ShowDead; s.TrackNewDevices = TrackNewDevices; s.ShowDetails = ShowDetails;

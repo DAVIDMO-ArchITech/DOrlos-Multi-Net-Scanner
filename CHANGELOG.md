@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.21 (2026-12-26)
+
+- **Settings PlanBooks no longer carry SNMP communities.** A Settings PlanBook is made to back up, share or move to another PC, but it saved every scan plan's SNMP communities as plain text. It now leaves them out, the same as scan files. When you open a PlanBook, each plan uses the communities this PC already had (or "public"). PlanBooks saved by older versions still open with the communities they contain. SNMPv3 passwords were never in PlanBooks.
+
 ## 2.0.20 (2026-12-26)
 
 - **Settings shows the right file name.** Under "Where settings, device history and report designs are saved", the choice to keep settings in one file beside the app read "DOrlosNetScan_Settings.json": Windows took the first underscore as a keyboard shortcut and hid it. It now reads DOrlos_NetScan_Settings.json, the name the app really looks for.

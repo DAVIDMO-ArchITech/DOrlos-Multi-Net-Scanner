@@ -225,7 +225,7 @@ public partial class MainWindow : Window
         {
             _ws.SaveBook(dlg.FileName);
             Settings.LastFolder = System.IO.Path.GetDirectoryName(dlg.FileName) ?? "";
-            _vm.Status = $"Saved the Settings PlanBook ({_ws.Tabs.Count} scan plan{(_ws.Tabs.Count == 1 ? "" : "s")}) to {dlg.FileName}";
+            _vm.Status = $"Saved the Settings PlanBook ({_ws.Tabs.Count} scan plan{(_ws.Tabs.Count == 1 ? "" : "s")}) to {dlg.FileName}. SNMP communities and passwords aren't saved in it.";
         }
         catch (Exception ex) { MessageBox.Show(this, $"Couldn't save:\n\n{ex.Message}", App.AppName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
