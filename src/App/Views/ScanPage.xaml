@@ -305,6 +305,7 @@
                     <DataGridTextColumn Header="Maker" Binding="{Binding Vendor}" Width="200"/>
                     <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="170"/>
                     <DataGridTextColumn Header="Switch port" Binding="{Binding LocationText}" Width="200"/>
+                    <DataGridTextColumn Header="VLAN" Binding="{Binding VlanText}" Width="64" SortMemberPath="Vlan"/>
                     <DataGridTextColumn Header="Ping" Binding="{Binding PingText}" Width="64" SortMemberPath="PingMs"/>
                     <DataGridTextColumn Header="TTL" Binding="{Binding Ttl}" Width="50"/>
                     <DataGridTextColumn Header="OS" Binding="{Binding OsGuess}" Width="140"/>

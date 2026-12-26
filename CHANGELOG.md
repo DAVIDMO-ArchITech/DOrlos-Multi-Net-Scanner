@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.22 (2026-12-26)
+
+- **VLAN gets its own column.** The device list has a VLAN column, to the right of Switch port, so you can sort and read VLANs at a glance. Switch port now shows just the switch and port (and how many devices share it). The details panel and the PDF report's device details show VLAN on its own line under Switch port, and exports (Excel, Word, CSV and the other column formats) gain Switch port and VLAN columns, ticked by default. Both come from the switches' MAC tables, so they fill in when "Find each device's switch port" is on and the switches answer read-only SNMP.
+
 ## 2.0.21 (2026-12-26)
 
 - **Settings PlanBooks no longer carry SNMP communities.** A Settings PlanBook is made to back up, share or move to another PC, but it saved every scan plan's SNMP communities as plain text. It now leaves them out, the same as scan files. When you open a PlanBook, each plan uses the communities this PC already had (or "public"). PlanBooks saved by older versions still open with the communities they contain. SNMPv3 passwords were never in PlanBooks.

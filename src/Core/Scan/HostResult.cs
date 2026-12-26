@@ -58,7 +58,13 @@ public sealed class HostResult : INotifyPropertyChanged
     public List<string> Ipv6 { get; set; } = new();
     /// <summary>Where the DNS name came from when it wasn't a reverse lookup (e.g. "DNS cache").</summary>
     public string? DnsSource { get; set; }
-    [JsonIgnore] public string LocationText => Location?.ToString() ?? "";
+    /// <summary>The switch and port, without the VLAN (that has its own column), and how many devices share the port.</summary>
+    [JsonIgnore] public string LocationText => Location is { } l
+        ? $"{l.SwitchName} port {l.Port}" + (l.DevicesOnPort > 1 ? $" ({l.DevicesOnPort} devices on this port{(l.Neighbor != null ? ", behind " + l.Neighbor : "")})" : "")
+        : "";
+    /// <summary>The VLAN the switch learned the device on, from its MAC table.</summary>
+    [JsonIgnore] public int? Vlan => Location?.Vlan;
+    [JsonIgnore] public string VlanText => Location?.Vlan?.ToString() ?? "";
     public List<string> Shares { get; set; } = new();
     public List<WebInfo> Web { get; set; } = new();
     /// <summary>Port → greeting text (software and version).</summary>
