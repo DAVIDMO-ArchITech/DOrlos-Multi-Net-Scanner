@@ -184,15 +184,44 @@ public static class DeviceClassifier
             return;
         }
         // A gateway that says it is a firewall is a firewall: the gateway votes count for it.
-        if (v.Map.TryGetValue(DeviceType.Firewall, out var fw) && fw.Best >= 45 && h.IsGateway && v.Map.Remove(DeviceType.Router, out var gw))
+        if (v.Map.TryGetValue(DeviceType.Firewall, out var fw) && fw.Best >= FirewallFolds && h.IsGateway && v.Map.Remove(DeviceType.Router, out var gw))
             v.Map[DeviceType.Firewall] = (fw.Score + gw.Score, Math.Max(fw.Best, gw.Best), fw.Reason + " (and it is the network's gateway)");
         // A recorder from a camera maker also serves RTSP: when it says it is a recorder, its camera votes count for NVR.
-        if (v.Map.TryGetValue(DeviceType.Nvr, out var nvr) && nvr.Best >= 55 && v.Map.Remove(DeviceType.SecurityCamera, out var cam))
+        if (v.Map.TryGetValue(DeviceType.Nvr, out var nvr) && nvr.Best >= NvrFolds && v.Map.Remove(DeviceType.SecurityCamera, out var cam))
             v.Map[DeviceType.Nvr] = (nvr.Score + cam.Score, nvr.Best, nvr.Reason);
         var best = v.Map.OrderByDescending(kv => kv.Value.Score).ThenByDescending(kv => kv.Value.Best).First();
         h.DeviceType = best.Key;
         h.DeviceConfidence = best.Value.Score >= 70 ? "High" : best.Value.Score >= 35 ? "Medium" : "Low";
         h.DeviceReason = best.Value.Reason;
+    }
+
+    // A clue this strong lets the winner take the votes of the type it is often mistaken for.
+    private const int FirewallFolds = 45, NvrFolds = 55;
+
+    /// <summary>
+    /// True when a vote for <paramref name="t"/> counted toward the device's type: its own votes, plus the votes
+    /// Classify folds in (a gateway that says it is a firewall takes the router votes; a recorder takes the camera votes).
+    /// </summary>
+    public static bool CountsForType(HostResult h, DeviceType t)
+    {
+        if (t == h.DeviceType) return true;
+        int Best(DeviceType x) => h.TypeVotes.Where(v => v.Type == x).Select(v => v.Weight).DefaultIfEmpty(0).Max();
+        return h.DeviceType == DeviceType.Firewall && t == DeviceType.Router && h.IsGateway && Best(DeviceType.Firewall) >= FirewallFolds
+            || h.DeviceType == DeviceType.Nvr && t == DeviceType.SecurityCamera && Best(DeviceType.Nvr) >= NvrFolds;
+    }
+
+    /// <summary>The strongest reasons behind the device's type, strongest first.</summary>
+    public static List<string> Reasons(HostResult h, int max = 4) =>
+        h.TypeVotes.Where(v => v.Weight > 0 && CountsForType(h, v.Type)).OrderByDescending(v => v.Weight).Select(v => v.Reason).Distinct().Take(max).ToList();
+
+    /// <summary>The next most likely type and its strongest reason, when it scored at least 60% of the device's type.</summary>
+    public static (DeviceType Type, string Reason)? CloseSecond(HostResult h)
+    {
+        var mine = h.TypeVotes.Where(v => CountsForType(h, v.Type)).Sum(v => v.Weight);
+        var other = h.TypeVotes.Where(v => !CountsForType(h, v.Type)).GroupBy(v => v.Type)
+            .Select(g => (Type: g.Key, Score: g.Sum(v => v.Weight), Reason: g.OrderByDescending(v => v.Weight).First().Reason))
+            .OrderByDescending(x => x.Score).FirstOrDefault();
+        return other.Score > 0 && other.Score >= mine * 0.6 ? (other.Type, other.Reason) : null;
     }
 
     private static void TextVotes(Votes v, string? text, int weight, string label)
