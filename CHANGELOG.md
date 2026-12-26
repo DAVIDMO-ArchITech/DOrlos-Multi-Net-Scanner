@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.28 (2026-12-26)
+
+- **A new HTML report.** The web page export was a plain table. It is now one self-contained page that opens in any browser, works offline and can be emailed: the networks and date, the headline numbers (live, identified, exact model, new, worth a look), a chip for each device category to filter by (more than one at a time), and a search box that works like Custom Filters (part of a word, any order). The table has the columns you picked, every one sortable, with IP and MAC addresses on one line, ports as small tags, and the App Intelli and NEW tags under each name. Click a row for everything known about that device, including its ports by name. The "Worth a look" findings from the PDF report follow the table, each device a link to its row. It follows the system's dark or light theme and prints in light. Without scripts (an email preview) it is still a readable table.
+- **Typing over text in the Report Creator** no longer shows the old text faintly through the box.
+
 ## 2.0.27 (2026-12-26)
 
 - **Report Creator: build from the live scan or a saved scan.** A new "Report from" line above the report switches between **Live scan** (the app's results) and **Saved scan**. With Saved scan, **Browse…** picks a .mnscan file, **Load scan** loads it and **Cancel** goes back to the live scan. Before it loads, the app warns that the scan opens in the app too, and says what it replaces: the live devices in the current scan tab are replaced by the ones in the file. If a scan is running, it asks you to stop it first.
