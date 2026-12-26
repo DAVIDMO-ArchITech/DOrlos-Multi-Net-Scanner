@@ -242,7 +242,8 @@ public sealed class SettingsPage : UserControl
     {
         var where = Muted(Services.SettingsStore.Location);
         var reg = new RadioButton { Content = "Windows Registry, for this Windows user (device history, if on, is one file in AppData)", GroupName = "store", Margin = new Thickness(0, 4, 0, 2) };
-        var folder = new RadioButton { Content = "One file beside the app: DOrlos_NetScan_Settings.json (portable: copy the app folder and your settings come along)", GroupName = "store", Margin = new Thickness(0, 2, 0, 4) };
+        // A TextBlock, not a plain string: in a string, WPF takes the first "_" as an access key and hides it.
+        var folder = new RadioButton { Content = new TextBlock { Text = $"One file beside the app: {Services.SettingsStore.SettingsName}.json (portable: copy the app folder and your settings come along)" }, GroupName = "store", Margin = new Thickness(0, 2, 0, 4) };
         void Show() { reg.IsChecked = Services.SettingsStore.Current == Services.SettingsStore.Mode.Registry; folder.IsChecked = !reg.IsChecked; where.Text = "Kept in " + Services.SettingsStore.Location; }
         void Pick(Services.SettingsStore.Mode m)
         {
