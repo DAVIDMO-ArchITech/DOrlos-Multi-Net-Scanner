@@ -29,8 +29,24 @@ public sealed partial class ReportDesigner : Window
     private const uint RasterWidth = 900;
     private const string MoveFormat = "mns-report-move", WidgetFormat = "mns-report-widget";
 
-    private readonly IReadOnlyList<HostResult> _hosts;
-    private readonly string _scanTitle;
+    private IReadOnlyList<HostResult> _hosts;
+    private string _scanTitle;
+
+    /// <summary>
+    /// Where the report's devices can come from besides the scan it opened with. <paramref name="Load"/> opens a saved
+    /// scan in the app (replacing the current tab's results) and returns its devices; it throws when it can't.
+    /// <paramref name="Replaces"/> says what loading would replace, for the warning.
+    /// </summary>
+    public sealed record ScanSource(Func<string> Replaces, Func<string, (IReadOnlyList<HostResult> Hosts, string Title)> Load, string Folder);
+
+    private readonly ScanSource? _source;
+    private readonly (IReadOnlyList<HostResult> Hosts, string Title) _opened;
+    private bool _loadedIntoApp;
+    private string? _picked;
+    private RadioButton? _fromLive, _fromSaved;
+    private StackPanel? _savedRow;
+    private TextBlock? _pickedName;
+    private Button? _loadButton;
     private readonly ReportDesigns _store = ReportDesigns.Current;
     private ReportDesign _design;
 
@@ -64,12 +80,13 @@ public sealed partial class ReportDesigner : Window
     private string? _snapKey;
     private DateTime _snapAt;
 
-    public static void Open(Window? owner, IReadOnlyList<HostResult> hosts, string scanTitle) =>
-        new ReportDesigner(owner, hosts, scanTitle).ShowDialog();
+    public static void Open(Window? owner, IReadOnlyList<HostResult> hosts, string scanTitle, ScanSource? source = null) =>
+        new ReportDesigner(owner, hosts, scanTitle, source).ShowDialog();
 
-    private ReportDesigner(Window? owner, IReadOnlyList<HostResult> hosts, string scanTitle)
+    private ReportDesigner(Window? owner, IReadOnlyList<HostResult> hosts, string scanTitle, ScanSource? source = null)
     {
         _hosts = hosts; _scanTitle = scanTitle;
+        _source = source; _opened = (hosts, scanTitle);
         _design = _store.Active;
         Title = "Report Creator";
         Owner = owner;
@@ -154,8 +171,17 @@ public sealed partial class ReportDesigner : Window
         var previewBack = new Border { CornerRadius = new CornerRadius(8), Child = _scroll, ClipToBounds = true };
         previewBack.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
         previewBack.MouseLeftButtonDown += (_, e) => { if (e.OriginalSource == previewBack || e.OriginalSource == _scroll || e.OriginalSource == _pages) Select(null); };
-        Grid.SetColumn(previewBack, 2);
-        body.Children.Add(previewBack);
+        // Above the report: where its devices come from (the live scan, or a saved scan loaded into the app).
+        var right = new DockPanel();
+        if (_source != null)
+        {
+            var from = SourceBar();
+            DockPanel.SetDock(from, Dock.Top);
+            right.Children.Add(from);
+        }
+        right.Children.Add(previewBack);
+        Grid.SetColumn(right, 2);
+        body.Children.Add(right);
         root.Children.Add(body);
         Content = root;
 
@@ -1274,7 +1300,7 @@ public sealed partial class ReportDesigner : Window
         _debounce.Stop();
         int id = ++_renderId;
         var design = _design.Clone();
-        if (_hosts.Count == 0) Say("No scan results yet: the report is empty. Run a scan to see your devices in it.");
+        if (_hosts.Count == 0) Say("No scan results yet: the report is empty. Run a scan, or choose Saved scan to load one.");
         try
         {
             var sw = Stopwatch.StartNew();
@@ -1383,6 +1409,95 @@ public sealed partial class ReportDesigner : Window
                 App.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
         }
         return true;
+    }
+
+    // ── Where the devices come from: the live scan, or a saved scan loaded into the app ──
+
+    private StackPanel SourceBar()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8), MinHeight = 34 };
+        row.Children.Add(new TextBlock { Text = "Report from", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 10, 0) });
+        RadioButton Choice(string text, string tip)
+        {
+            var r = new RadioButton { Content = text, ToolTip = tip, Margin = new Thickness(0), Padding = new Thickness(10, 5, 10, 5) };
+            r.SetResourceReference(StyleProperty, "NavItem");
+            r.GroupName = "report-source";
+            return r;
+        }
+        _fromLive = Choice("Live scan", "Build the report from the scan results in the app");
+        _fromSaved = Choice("Saved scan", "Build the report from a saved .mnscan file (it opens in the app too)");
+        _fromLive.IsChecked = true;
+        _fromLive.Checked += (_, _) => UseLive();
+        _fromSaved.Checked += (_, _) => { if (_savedRow != null) _savedRow.Visibility = Visibility.Visible; };
+        row.Children.Add(_fromLive);
+        row.Children.Add(_fromSaved);
+
+        _savedRow = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 0, 0, 0) };
+        _savedRow.Children.Add(IconButton("\uE898", "Choose a saved scan (.mnscan)", _ => PickScan(), "Browse…"));
+        _pickedName = new TextBlock { Text = "No file chosen", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0), MaxWidth = 320, TextTrimming = TextTrimming.CharacterEllipsis };
+        _pickedName.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        _savedRow.Children.Add(_pickedName);
+        _loadButton = DialogUi.Primary("Load scan", isDefault: false);
+        _loadButton.IsEnabled = false;
+        _loadButton.Margin = new Thickness(0, 0, 6, 0);
+        _loadButton.Click += (_, _) => LoadPicked();
+        _savedRow.Children.Add(_loadButton);
+        var cancel = DialogUi.Secondary("Cancel");
+        cancel.Click += (_, _) => { _picked = null; ShowPicked(); _fromLive.IsChecked = true; };
+        _savedRow.Children.Add(cancel);
+        row.Children.Add(_savedRow);
+        return row;
+    }
+
+    private void UseLive()
+    {
+        if (_savedRow != null) _savedRow.Visibility = Visibility.Collapsed;
+        _picked = null; ShowPicked();
+        // Once a saved scan is loaded it is the app's live scan, so the report keeps showing it.
+        if (_loadedIntoApp) return;
+        if (!ReferenceEquals(_hosts, _opened.Hosts)) { (_hosts, _scanTitle) = _opened; Queue(now: true); }
+    }
+
+    private void PickScan()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Choose a saved scan for the report", Filter = "Multi-Net scan (*.mnscan)|*.mnscan|All files|*.*",
+            InitialDirectory = Directory.Exists(_source!.Folder) ? _source.Folder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        _picked = dlg.FileName;
+        ShowPicked();
+    }
+
+    private void ShowPicked()
+    {
+        if (_pickedName == null || _loadButton == null) return;
+        _pickedName.Text = _picked == null ? "No file chosen" : Path.GetFileName(_picked);
+        _pickedName.ToolTip = _picked;
+        _loadButton.IsEnabled = _picked != null;
+    }
+
+    private void LoadPicked()
+    {
+        if (_picked is not { } path || _source == null) return;
+        var name = Path.GetFileName(path);
+        if (MessageBox.Show(this,
+                $"Loading \"{name}\" opens it in the app, not only in the report.\n\n{_source.Replaces()}\n\nLoad it?",
+                "Load a saved scan", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            (_hosts, _scanTitle) = _source.Load(path);
+            _loadedIntoApp = true;
+            _picked = null; ShowPicked();
+            _pickedName!.Text = "Loaded: " + name;
+            Queue(now: true);
+            Say($"Loaded {name}: {_hosts.Count(h => h.IsAlive)} live devices. It's open in the app too.");
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MessageBox.Show(this, $"Couldn't load that scan:\n\n{ex.Message}", "Load a saved scan", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     // ── Small parts ──────────────────────────────────────────────────────────
