@@ -487,7 +487,7 @@ public static class ScanReport
                             r.ConstantItem(80).Text("Open ports").FontColor(Ink2);
                             r.RelativeItem().Text(string.Join("  ·  ", h.OpenPorts.Select(p => h.PortName(p) is { } s ? $"{p} {s}" : p.ToString())));
                         });
-                    var why = h.TypeVotes.Where(v => v.Type == h.DeviceType && v.Weight > 0).OrderByDescending(v => v.Weight).Select(v => v.Reason).Distinct().Take(4).ToList();
+                    var why = DeviceClassifier.Reasons(h);
                     if (why.Count > 0)
                         body.Item().Row(r =>
                         {

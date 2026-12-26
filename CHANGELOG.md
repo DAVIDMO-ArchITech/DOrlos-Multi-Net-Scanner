@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.19 (2026-12-26)
+
+- **"Why we think so" agrees with the answer.** A gateway that says it is a firewall counts its router clues as firewall clues, and a recorder from a camera maker counts its camera clues as recorder clues. The details panel still offered those as "Could also be: Router / Gateway" or "Could also be: Security Camera", and left them out of the reasons. They are now listed as reasons, and "Could also be" only names a type that really came close. The report's "Why we think so" uses the same reasons.
+
 ## 2.0.18 (2026-12-25)
 
 - **Listening says which Windows it needs.** Hearing ARP, LLDP and CDP uses Packet Monitor's pcapng conversion, which arrived in Windows 10 version 2004. On older Windows 10 builds, a scan with "Listen on the adapter during the scan" turned on now says "Scanning without listening" instead of skipping it silently, and the Live view message names version 2004 (it said 1809). Needs D.Orlo's Network Engine 0.50.6.

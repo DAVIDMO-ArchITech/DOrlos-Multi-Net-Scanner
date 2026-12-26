@@ -162,13 +162,8 @@ public partial class ScanPage : UserControl
     private static string? WhyText(HostResult h)
     {
         if (h.TypeVotes.Count == 0) return null;
-        var lines = h.TypeVotes.Where(v => v.Type == h.DeviceType && v.Weight > 0).OrderByDescending(v => v.Weight)
-            .Select(v => v.Reason).Distinct().Take(4).Select(r => "• " + r).ToList();
-        var mine = h.TypeVotes.Where(v => v.Type == h.DeviceType).Sum(v => v.Weight);
-        var other = h.TypeVotes.Where(v => v.Type != h.DeviceType).GroupBy(v => v.Type)
-            .Select(g => (Type: g.Key, Score: g.Sum(v => v.Weight), Reason: g.OrderByDescending(v => v.Weight).First().Reason))
-            .OrderByDescending(x => x.Score).FirstOrDefault();
-        if (other.Score > 0 && other.Score >= mine * 0.6)
+        var lines = DeviceClassifier.Reasons(h).Select(r => "• " + r).ToList();
+        if (DeviceClassifier.CloseSecond(h) is { } other)
             lines.Add($"Could also be: {DeviceTypes.Name(other.Type)} ({other.Reason})");
         return lines.Count > 0 ? string.Join("\n", lines) : null;
     }
