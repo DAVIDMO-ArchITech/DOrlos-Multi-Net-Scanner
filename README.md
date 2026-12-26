@@ -291,7 +291,7 @@ I want to keep the scanner small enough to take on a service call. The Windows b
 
 ### Next feature — [Excel Export Designer](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/29)
 
-This is the first reporting feature planned after Windows release trust. Preview a sample workbook, drag columns into order and toggle individual fields on or off. The exported sheet will follow the layout you see in the preview.
+This is the first reporting feature planned after Windows release trust. Turning columns on and off is already in: the **Data Output Selection Tool** in Export Options sets the columns for every export, Excel included, and remembers them. Still to come: a preview of a sample workbook, and [dragging columns into order](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/50). The exported sheet will follow the layout you see in the preview.
 
 ### Planned work
 
@@ -312,11 +312,12 @@ This is the first reporting feature planned after Windows release trust. Preview
 
 Ideas being considered (vote or suggest in [Ideas](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/discussions/categories/ideas)):
 
-- [ ] Choose which network adapter to scan from, and filter results by adapter (wired, Wi-Fi, VPN)
+- [ ] Choose which network adapter to scan from (done: scan plan tabs, one per adapter, with the Interface Selector), and filter results by adapter (wired, Wi-Fi, VPN)
 - [x] [Inventory filters that combine a brand with a product](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/8), such as Dell + iDRAC or HPE + iLO (done: Custom Filters, all must match)
 - [ ] Attach a photo or screenshot to a device
 - [ ] [Compare two saved scans side by side](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/7)
 - [ ] Scheduled scans with a report of new and missing devices (Recurring Scan is in; the report is next)
+- [ ] [See the VLANs on a trunk port](https://github.com/DAVIDMO-ArchITech/DOrlos-Multi-Net-Scanner/issues/51) (in progress: tagged VLAN IDs and a VLAN column are in)
 - [ ] IPv6 neighbor discovery
 
 ## License
