@@ -112,7 +112,7 @@ public sealed partial class ScanViewModel : ObservableObject
     private bool _suppressChipFilter;
 
     [ObservableProperty] private string _targets;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanRescan))] private bool _isScanning;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanRescan), nameof(ShowScanWaiting), nameof(ShowEmpty))] private bool _isScanning;
     [ObservableProperty] private bool _isPaused;
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _progressText = "";
@@ -122,7 +122,7 @@ public sealed partial class ScanViewModel : ObservableObject
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelection), nameof(CanRescan))] private HostResult? _selected;
     [ObservableProperty] private string _profile;
     [ObservableProperty] private int _agents;
-    [ObservableProperty] private int _aliveCount;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowScanWaiting), nameof(ShowEmpty))] private int _aliveCount;
     [ObservableProperty] private int _newCount;
     [ObservableProperty] private long _scannedCount;
     [ObservableProperty] private long _totalCount;
@@ -148,6 +148,12 @@ public sealed partial class ScanViewModel : ObservableObject
     }
 
     public bool IsIdle => !IsScanning;
+
+    /// <summary>A scan is running but has found nothing yet: the dancing robot shows.</summary>
+    public bool ShowScanWaiting => IsScanning && AliveCount == 0;
+
+    /// <summary>No scan running and nothing found: the "No devices yet" hint shows.</summary>
+    public bool ShowEmpty => !IsScanning && AliveCount == 0;
     public bool HasSelection => Selected != null;
     public bool CanRescan => !IsScanning && Selected != null;
     public bool HasResults => _byIp.Count > 0 || _dead.Count > 0;
