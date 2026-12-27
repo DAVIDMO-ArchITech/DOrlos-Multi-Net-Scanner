@@ -90,7 +90,7 @@ public sealed class HostResult : INotifyPropertyChanged
     public string? DeviceReason { get; set; }
     /// <summary>Every vote the classifier counted, strongest first: the "why we think so".</summary>
     public List<TypeVote> TypeVotes { get; set; } = new();
-    /// <summary>Every fact with its source and confidence (filled when a scan is saved; see <see cref="EvidenceBuilder"/>).</summary>
+    /// <summary>Every fact with its source and confidence (filled when a scan is saved; see <see cref="HostClassifier.Evidence"/>).</summary>
     public List<Evidence> Evidence { get; set; } = new();
     public string? OsGuess { get; set; }
     public bool IsGateway { get; set; }
@@ -110,7 +110,8 @@ public sealed class HostResult : INotifyPropertyChanged
     public bool IsNew { get => _isNew; set => Set(ref _isNew, value); }
 
     // ── Derived, for display ──
-    [JsonIgnore] public string Name => FirstOf(NetBiosName, ShortDns(DnsName), ShortMdns(MdnsName), Snmp?.Name, Upnp?.FriendlyName, Discovery.Select(d => d.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))) ?? "";
+    // Some devices (Rokus) use their serial number as their Bonjour name: their own name is more use then.
+    [JsonIgnore] public string Name => FirstOf(NetBiosName, ShortDns(DnsName), ShortMdns(MdnsName) is { } bonjour && !IsSerial(bonjour) ? bonjour : null, Snmp?.Name, Upnp?.FriendlyName, Discovery.Select(d => d.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))) ?? "";
     [JsonIgnore] public string FoundByText => string.Join(" + ", FoundBy);
     [JsonIgnore] public string OpenPortsText => string.Join(", ", OpenPorts);
     [JsonIgnore] public string FilteredPortsText => PortScanner.FormatPorts(FilteredPorts);
@@ -125,7 +126,7 @@ public sealed class HostResult : INotifyPropertyChanged
     /// <summary>"8000 (Hikvision)": the port with its name for this device.</summary>
     public string PortText(int port) => PortDatabase.Shared.Describe(port, DeviceType, Maker);
     [JsonIgnore] public string Model => FirstOf(SnmpIdentity is { Match: SnmpMatch.Model } exact ? exact.DisplayName : null, Printer?.Model,
-        SnmpIdentity is { Match: >= SnmpMatch.Family } id ? id.DisplayName : null, Discovery.Select(d => d.MakerModel).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)), UpnpModel, SnmpModel) ?? "";
+        SnmpIdentity is { Match: >= SnmpMatch.Family } id ? id.DisplayName : null, Discovery.Where(d => !string.IsNullOrWhiteSpace(d.Model)).Select(d => d.MakerModel).FirstOrDefault(), UpnpModel, SnmpModel) ?? "";
     /// <summary>Small status tags for the results list (the App Intelligence Detection column, App.I.D. when narrow). Warn badges flag something worth a look;
     /// the others confirm something the scan checked, so they read "… OK".</summary>
     [JsonIgnore] public IReadOnlyList<HostBadge> Badges
@@ -158,6 +159,8 @@ public sealed class HostResult : INotifyPropertyChanged
 
     private static string? FirstOf(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
     private static string? ShortDns(string? n) => n;
+    private bool IsSerial(string name) => string.Equals(name, Printer?.Serial, StringComparison.OrdinalIgnoreCase)
+        || Discovery.Any(d => string.Equals(name, d.Serial, StringComparison.OrdinalIgnoreCase));
     private static string? ShortMdns(string? n) => n is null ? null : n.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ? n[..^6] : n;
 
     public event PropertyChangedEventHandler? PropertyChanged;

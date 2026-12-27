@@ -199,8 +199,8 @@ public partial class ScanPage : UserControl
     private static string? WhyText(HostResult h)
     {
         if (h.TypeVotes.Count == 0) return null;
-        var lines = DeviceClassifier.Reasons(h).Select(r => "• " + r).ToList();
-        if (DeviceClassifier.CloseSecond(h) is { } other)
+        var lines = HostClassifier.Reasons(h).Select(r => "• " + r).ToList();
+        if (HostClassifier.CloseSecond(h) is { } other)
             lines.Add($"Could also be: {DeviceTypes.Name(other.Type)} ({other.Reason})");
         return lines.Count > 0 ? string.Join("\n", lines) : null;
     }

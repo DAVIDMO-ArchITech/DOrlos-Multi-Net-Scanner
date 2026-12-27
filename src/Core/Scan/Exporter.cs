@@ -214,7 +214,7 @@ public sealed class ScanFile
         var plans = Plans;
         Plans = plans.Select(p => p.ForSharing()).ToList();
         Version = 2;
-        foreach (var h in Hosts) h.Evidence = EvidenceBuilder.Build(h);
+        foreach (var h in Hosts) h.Evidence = HostClassifier.Evidence(h);
         try { File.WriteAllText(path, JsonSerializer.Serialize(this, Exporter.JsonOptions)); }
         finally { Plans = plans; }
     }
@@ -224,7 +224,7 @@ public sealed class ScanFile
         var f = JsonSerializer.Deserialize<ScanFile>(File.ReadAllText(path), Exporter.JsonOptions) ?? throw new InvalidDataException("Not a scan file.");
         // Version 1 has no votes or evidence: work them out again from the facts it does have.
         foreach (var h in f.Hosts.Where(h => h.IsAlive && h.TypeVotes.Count == 0)) Scanner.Identify(h);
-        foreach (var h in f.Hosts.Where(h => h.Evidence.Count == 0)) h.Evidence = EvidenceBuilder.Build(h);
+        foreach (var h in f.Hosts.Where(h => h.Evidence.Count == 0)) h.Evidence = HostClassifier.Evidence(h);
         return f;
     }
 }
