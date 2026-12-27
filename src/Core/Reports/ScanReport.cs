@@ -61,7 +61,7 @@ public static partial class ScanReport
         var d = design ?? Active ?? ReportDesign.Standard();
         var title = d.Title.Length > 0 ? d.Title : scanTitle;
         var live = hosts.Where(h => h.IsAlive).OrderBy(h => h.IpValue).ToList();
-        foreach (var h in live.Where(h => h.Evidence.Count == 0)) h.Evidence = EvidenceBuilder.Build(h);
+        foreach (var h in live.Where(h => h.Evidence.Count == 0)) h.Evidence = HostClassifier.Evidence(h);
         var m = new Model(live);
         var logo = d.ShownLogo;
         if (d.Style == ReportStyle.Modern) return DrawModern(d, title, logo, m);
@@ -488,7 +488,7 @@ public static partial class ScanReport
                             r.ConstantItem(80).Text("Open ports").FontColor(Ink2);
                             r.RelativeItem().Text(string.Join("  ·  ", h.OpenPorts.Select(p => h.PortName(p) is { } s ? $"{p} {s}" : p.ToString())));
                         });
-                    var why = DeviceClassifier.Reasons(h);
+                    var why = HostClassifier.Reasons(h);
                     if (why.Count > 0)
                         body.Item().Row(r =>
                         {

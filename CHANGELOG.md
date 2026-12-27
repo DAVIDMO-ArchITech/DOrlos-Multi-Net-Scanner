@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.48 (2026-12-26)
+
+- **Device types come from D.Orlo's Network Engine.** The classifier and the evidence list moved into the engine (0.51.0), so IT.Show can use the same rules. Every answer stays the same: the old and new code were run side by side on the demo network and 20,000 generated devices, and they matched on type, confidence, reason, votes, OS guess and evidence. The engine also knows a few more firewall and switch names (SonicOS, Fireware, Firepower, Arista and others).
+- Fixes from a real home-network scan:
+  - This PC's DNS name read **host.docker.internal** when Docker Desktop was installed: Docker writes that name into the Windows hosts file. Names like that are now ignored.
+  - A TV with Google Cast built in showed **"Google" as its model**. The model column now only uses discovery answers that name a model.
+  - A Roku showed a **device UUID as its serial number**, and its OS guess read **"Apple / Linux"**. Both are fixed in the engine.
+  - A Roku was **named by its serial number**, because that is the Bonjour name it advertises. Its own name (from UPnP) is shown instead.
+  - "Why we think so" read **"Google Cast: media"** for a device that didn't name its model. It now reads "answers Google Cast".
+
 ## 2.0.47 (2026-12-26)
 
 - **A new Standard report, in a new Modern look.** Page one opens with a navy band: what was scanned, how many devices were identified and matched to an exact model, and a ring of the live devices. Under it: how full the networks are, new devices, open ports and review notes, the device mix, how well each device is known, and the review notes in a sentence or two, with the page they're on.

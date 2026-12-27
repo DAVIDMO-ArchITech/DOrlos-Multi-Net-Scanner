@@ -608,7 +608,7 @@ public sealed class Scanner
             else if (h.RandomizedMac) h.Vendor = "Private address (randomized by the device)";
         }
         var reportedOs = h.OsGuess;
-        DeviceClassifier.Classify(h, oui);
+        HostClassifier.Classify(h, oui);
         UseDeviceMaker(h);
         if (!h.IsThisPc && !string.IsNullOrEmpty(reportedOs) && string.IsNullOrEmpty(h.OsGuess)) h.OsGuess = reportedOs;
     }
@@ -661,10 +661,14 @@ public sealed class Scanner
         {
             var entry = await Dns.GetHostEntryAsync(IpUtil.ToText(ip), ct).WaitAsync(TimeSpan.FromMilliseconds(timeoutMs), ct);
             var name = entry.HostName;
-            return string.IsNullOrWhiteSpace(name) || name == IpUtil.ToText(ip) ? null : name;
+            // Names that tools write into the hosts file for this PC (Docker Desktop adds host.docker.internal) are not its DNS name.
+            return string.IsNullOrWhiteSpace(name) || name == IpUtil.ToText(ip) || IsHostsFileAlias(name) ? null : name;
         }
         catch (Exception) when (!ct.IsCancellationRequested) { return null; }
     }
+
+    private static bool IsHostsFileAlias(string name) =>
+        name.EndsWith(".docker.internal", StringComparison.OrdinalIgnoreCase) || name.Equals("localhost", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Re-scans a list of addresses (the "Rescan selected" command).</summary>
     public Task<ScanSummary> RescanAsync(IEnumerable<uint> ips, string label, ScanOptions o, CancellationToken ct)
