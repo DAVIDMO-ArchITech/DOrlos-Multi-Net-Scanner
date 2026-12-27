@@ -1,0 +1,124 @@
+<UserControl x:Class="MultiNetScanner.Views.DancingRobot"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             IsHitTestVisible="False">
+    <!-- A little robot in raised line art (light strokes, a soft shadow below and a faint highlight above, as if pressed
+         into the panel), dancing while the scan finds its first devices. The dance runs only while it is on screen. -->
+    <UserControl.Resources>
+        <Style TargetType="Path">
+            <Setter Property="Stroke" Value="{Binding LineBrush, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+            <Setter Property="StrokeThickness" Value="2.4"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+        </Style>
+        <SineEase x:Key="Soft" EasingMode="EaseInOut"/>
+        <Storyboard x:Key="Dance" RepeatBehavior="Forever">
+            <!-- Sway side to side, leaning into each step -->
+            <DoubleAnimation Storyboard.TargetName="Lean" Storyboard.TargetProperty="Angle" From="-7" To="7" Duration="0:0:0.45" AutoReverse="True" EasingFunction="{StaticResource Soft}"/>
+            <DoubleAnimation Storyboard.TargetName="Sway" Storyboard.TargetProperty="X" From="-7" To="7" Duration="0:0:0.45" AutoReverse="True" EasingFunction="{StaticResource Soft}"/>
+            <!-- Bop on every beat -->
+            <DoubleAnimation Storyboard.TargetName="Sway" Storyboard.TargetProperty="Y" From="0" To="-6" Duration="0:0:0.225" AutoReverse="True" RepeatBehavior="2x">
+                <DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <!-- Head nods the other way -->
+            <DoubleAnimation Storyboard.TargetName="Nod" Storyboard.TargetProperty="Angle" From="6" To="-6" Duration="0:0:0.45" AutoReverse="True" EasingFunction="{StaticResource Soft}"/>
+            <DoubleAnimation Storyboard.TargetName="Antenna" Storyboard.TargetProperty="Angle" From="-18" To="18" Duration="0:0:0.225" AutoReverse="True" RepeatBehavior="2x" EasingFunction="{StaticResource Soft}"/>
+            <!-- Arms pump up in turn -->
+            <DoubleAnimation Storyboard.TargetName="LeftArm" Storyboard.TargetProperty="Angle" From="15" To="70" Duration="0:0:0.45" AutoReverse="True" EasingFunction="{StaticResource Soft}"/>
+            <DoubleAnimation Storyboard.TargetName="RightArm" Storyboard.TargetProperty="Angle" From="-70" To="-15" Duration="0:0:0.45" AutoReverse="True" EasingFunction="{StaticResource Soft}"/>
+            <!-- Feet step -->
+            <DoubleAnimation Storyboard.TargetName="LeftStep" Storyboard.TargetProperty="Y" From="0" To="-5" Duration="0:0:0.45" AutoReverse="True" EasingFunction="{StaticResource Soft}"/>
+            <DoubleAnimation Storyboard.TargetName="RightStep" Storyboard.TargetProperty="Y" From="-5" To="0" Duration="0:0:0.45" AutoReverse="True" EasingFunction="{StaticResource Soft}"/>
+        </Storyboard>
+        <Storyboard x:Key="Blink" RepeatBehavior="Forever">
+            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Eyes" Storyboard.TargetProperty="ScaleY" Duration="0:0:3.2">
+                <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+                <LinearDoubleKeyFrame KeyTime="0:0:2.9" Value="1"/>
+                <LinearDoubleKeyFrame KeyTime="0:0:3.0" Value="0.1"/>
+                <LinearDoubleKeyFrame KeyTime="0:0:3.1" Value="1"/>
+            </DoubleAnimationUsingKeyFrames>
+        </Storyboard>
+    </UserControl.Resources>
+
+    <Viewbox Width="{Binding RobotSize, RelativeSource={RelativeSource AncestorType=UserControl}}">
+        <!-- The highlight above and the shadow below make the lines look raised. -->
+        <Grid>
+            <Grid.Effect>
+                <DropShadowEffect Color="White" Direction="120" ShadowDepth="0.8" BlurRadius="1.5" Opacity="0.18"/>
+            </Grid.Effect>
+            <Grid>
+                <Grid.Effect>
+                    <DropShadowEffect Color="Black" Direction="300" ShadowDepth="2" BlurRadius="3" Opacity="0.75"/>
+                </Grid.Effect>
+                <Canvas Width="140" Height="176" ClipToBounds="False">
+                    <Canvas.RenderTransform>
+                        <TransformGroup>
+                            <RotateTransform x:Name="Lean" CenterX="70" CenterY="170"/>
+                            <TranslateTransform x:Name="Sway"/>
+                        </TransformGroup>
+                    </Canvas.RenderTransform>
+
+                    <!-- Legs and feet -->
+                    <Canvas>
+                        <Canvas.RenderTransform><TranslateTransform x:Name="LeftStep"/></Canvas.RenderTransform>
+                        <Path Data="M53,140 h12 v18 h-12 Z M53,146 h12 M53,152 h12"/>
+                        <Path Data="M48,158 h22 a3,3 0 0 1 3,3 v5 h-28 v-5 a3,3 0 0 1 3,-3 Z"/>
+                    </Canvas>
+                    <Canvas>
+                        <Canvas.RenderTransform><TranslateTransform x:Name="RightStep"/></Canvas.RenderTransform>
+                        <Path Data="M75,140 h12 v18 h-12 Z M75,146 h12 M75,152 h12"/>
+                        <Path Data="M70,158 h22 a3,3 0 0 1 3,3 v5 h-28 v-5 a3,3 0 0 1 3,-3 Z"/>
+                    </Canvas>
+
+                    <!-- Arms: a shoulder joint, a segmented tube and a C-shaped claw, swinging from the shoulder -->
+                    <Canvas>
+                        <Canvas.RenderTransform><RotateTransform x:Name="LeftArm" CenterX="36" CenterY="99"/></Canvas.RenderTransform>
+                        <Path Data="M40,95 h-7 v8 h7"/>
+                        <Path Data="M28,94 h5 a3,3 0 0 1 3,3 v26 a3,3 0 0 1 -3,3 h-5 a3,3 0 0 1 -3,-3 v-26 a3,3 0 0 1 3,-3 Z"/>
+                        <Path Data="M25,104 h11 M25,112 h11 M25,120 h11" StrokeThickness="1.8"/>
+                        <Path Data="M24.5,138 a7,7 0 1 1 12,0"/>
+                    </Canvas>
+                    <Canvas>
+                        <Canvas.RenderTransform><RotateTransform x:Name="RightArm" CenterX="104" CenterY="99"/></Canvas.RenderTransform>
+                        <Path Data="M100,95 h7 v8 h-7"/>
+                        <Path Data="M107,94 h5 a3,3 0 0 1 3,3 v26 a3,3 0 0 1 -3,3 h-5 a3,3 0 0 1 -3,-3 v-26 a3,3 0 0 1 3,-3 Z"/>
+                        <Path Data="M104,104 h11 M104,112 h11 M104,120 h11" StrokeThickness="1.8"/>
+                        <Path Data="M103.5,138 a7,7 0 1 1 12,0"/>
+                    </Canvas>
+
+                    <!-- Body with its panel and two lights -->
+                    <Path Data="M48,88 h44 a8,8 0 0 1 8,8 v36 a8,8 0 0 1 -8,8 h-44 a8,8 0 0 1 -8,-8 v-36 a8,8 0 0 1 8,-8 Z"/>
+                    <Path Data="M54,104 h32 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-32 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z"/>
+                    <Ellipse Canvas.Left="72" Canvas.Top="110" Width="4" Height="4" Fill="{Binding LineBrush, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                    <Ellipse Canvas.Left="79" Canvas.Top="110" Width="4" Height="4" Fill="{Binding LineBrush, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+
+                    <!-- Neck, then the head, which nods to the beat -->
+                    <Path Data="M62,80 h16 v8 h-16 Z"/>
+                    <Canvas>
+                        <Canvas.RenderTransform><RotateTransform x:Name="Nod" CenterX="70" CenterY="82"/></Canvas.RenderTransform>
+                        <!-- Antenna -->
+                        <Canvas>
+                            <Canvas.RenderTransform><RotateTransform x:Name="Antenna" CenterX="70" CenterY="30"/></Canvas.RenderTransform>
+                            <Path Data="M70,30 V17"/>
+                            <Path Data="M70,6 a5.5,5.5 0 1 1 -0.01,0 Z"/>
+                        </Canvas>
+                        <Path Data="M60,24 h20 a3,3 0 0 1 3,3 v4 h-26 v-4 a3,3 0 0 1 3,-3 Z"/>
+                        <!-- Ears -->
+                        <Path Data="M30,46 h6 v20 h-6 a3,3 0 0 1 -3,-3 v-14 a3,3 0 0 1 3,-3 Z"/>
+                        <Path Data="M104,46 h6 a3,3 0 0 1 3,3 v14 a3,3 0 0 1 -3,3 h-6 Z"/>
+                        <!-- Head -->
+                        <Path Data="M48,31 h44 a12,12 0 0 1 12,12 v26 a12,12 0 0 1 -12,12 h-44 a12,12 0 0 1 -12,-12 v-26 a12,12 0 0 1 12,-12 Z"/>
+                        <!-- Eyes (they blink) and a big smile -->
+                        <Canvas>
+                            <Canvas.RenderTransform><ScaleTransform x:Name="Eyes" CenterY="52"/></Canvas.RenderTransform>
+                            <Path Data="M56,45 a7,7 0 1 1 -0.01,0 Z"/>
+                            <Path Data="M84,45 a7,7 0 1 1 -0.01,0 Z"/>
+                        </Canvas>
+                        <Path Data="M57,65 Q70,77 83,65" StrokeThickness="3"/>
+                    </Canvas>
+                </Canvas>
+            </Grid>
+        </Grid>
+    </Viewbox>
+</UserControl>

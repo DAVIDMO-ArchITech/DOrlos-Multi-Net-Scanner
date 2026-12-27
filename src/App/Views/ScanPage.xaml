@@ -359,11 +359,20 @@
 
             <!-- Empty state -->
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="0,0,0,40"
-                        Visibility="{Binding AliveCount, Converter={StaticResource ZeroToVis}}">
+                        Visibility="{Binding ShowEmpty, Converter={StaticResource BoolToVis}}">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" FontSize="42" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" Opacity="0.7"/>
                 <TextBlock Text="No devices yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
                 <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" FontSize="13"
                            Text="Press Scan (F5). Every subnet in the list is scanned at the same time."/>
+            </StackPanel>
+
+            <!-- While a scan runs and nothing has turned up yet, a little robot dances. -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="0,0,0,40"
+                        Visibility="{Binding ShowScanWaiting, Converter={StaticResource BoolToVis}}">
+                <v:DancingRobot RobotSize="120" HorizontalAlignment="Center" LineBrush="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <TextBlock Text="Scanning..." FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,4"/>
+                <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" FontSize="13"
+                           Text="The first devices show up here as soon as they answer."/>
             </StackPanel>
 
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent" x:Name="Splitter"
@@ -433,6 +442,18 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
+            </Border>
+
+            <!-- A short note that pops up under Export Options and fades away, e.g. "Run a scan first". -->
+            <Border x:Name="Toast" Grid.Column="0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0" Panel.ZIndex="50"
+                    IsHitTestVisible="False" Opacity="0" Visibility="Collapsed" CornerRadius="8" Padding="14,10" BorderThickness="1"
+                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{StaticResource AccentBrush}">
+                <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.45"/></Border.Effect>
+                <Border.RenderTransform><TranslateTransform x:Name="ToastShift"/></Border.RenderTransform>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="16" VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}"/>
+                    <TextBlock x:Name="ToastText" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" MaxWidth="360" TextWrapping="Wrap"/>
+                </StackPanel>
             </Border>
         </Grid>
     </Grid>

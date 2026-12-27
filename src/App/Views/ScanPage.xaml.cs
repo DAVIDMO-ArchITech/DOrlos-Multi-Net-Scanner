@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Microsoft.Win32;
 using MultiNetScanner.Services;
 using MultiNetScanner.ViewModels;
@@ -578,6 +579,32 @@ public partial class ScanPage : UserControl
         }
     }
 
+    /// <summary>When no tab has results yet, says so in a note that fades away, and returns true.</summary>
+    private bool NothingToExport()
+    {
+        if (_vm.HasResults || _vm.Workspace.Tabs.Any(t => t.HasResults)) return false;
+        ShowToast(_vm.IsScanning
+            ? "No devices found yet. Export once the scan finds some."
+            : "Run a scan first, then export the results.");
+        return true;
+    }
+
+    /// <summary>Shows a short note under Export Options: it slides in, stays a moment, then fades away.</summary>
+    public void ShowToast(string text)
+    {
+        ToastText.Text = text;
+        _vm.Status = text;
+        Toast.Visibility = Visibility.Visible;
+        var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(2.8) };
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.15))));
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2.1))));
+        fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2.8)), new QuadraticEase()));
+        fade.Completed += (_, _) => { if (Toast.Opacity == 0) Toast.Visibility = Visibility.Collapsed; };
+        Toast.BeginAnimation(OpacityProperty, fade);
+        ToastShift.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(-8, 0, TimeSpan.FromSeconds(0.2)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+    }
+
     private static string SafeName(string name) => string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 
     private string TitleFor(string tab, IReadOnlyList<HostResult> rows) =>
@@ -585,6 +612,7 @@ public partial class ScanPage : UserControl
 
     public void Export()
     {
+        if (NothingToExport()) return;
         var sets = ExportSets("Export", out bool separate);
         if (sets == null) return;
         if (sets.Sum(x => x.Rows.Count) == 0) { _vm.Status = "Nothing to export yet."; return; }
@@ -664,6 +692,7 @@ public partial class ScanPage : UserControl
     /// temp folder and opens it, with no Save dialog. Clicking away from the flyout keeps the columns and exports nothing.</summary>
     public void OpenInExcel(UIElement? anchor = null)
     {
+        if (NothingToExport()) return;
         var sets = ExportSets("Workbook Export", out _);
         if (sets == null) return;
         int count = sets.Sum(x => x.Rows.Count);
