@@ -83,7 +83,7 @@ public static partial class ReportImport
             if (Get(user) is { Length: > 0 } u) h.LoggedOnUser ??= u;
             if (Get(os) is { Length: > 0 } o) h.OsGuess ??= o;
             if (int.TryParse(Get(ttl), out var t2)) h.Ttl ??= t2;
-            if (PingRegex().Match(Get(ping)) is { Success: true } pm) h.PingMs ??= double.Parse(pm.Groups[1].Value);
+            if (PingRegex().Match(Get(ping)) is { Success: true } pm) h.PingMs ??= double.Parse(pm.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
             if (Get(ports) is { Length: > 0 } ps) Union(h.OpenPorts, ps);
             if (Get(filtered) is { Length: > 0 } fp) Union(h.FilteredPorts, fp);
             if (Get(web) is { Length: > 0 } wd && h.Web.Count == 0) h.Web.Add(new WebInfo($"http://{h.Ip}/", 200, wd, null, null, null));
@@ -110,7 +110,7 @@ public static partial class ReportImport
             if (Get("hostname") is { Length: > 0 } n) h.DnsName = n;
             if (MacAddress.TryParse(Get("mac address"), out var m) && MacAddress.IsUsable(m)) { h.MacValue = m; h.MacSource = source; }
             if (int.TryParse(Get("ttl"), out var ttl)) h.Ttl = ttl;
-            if (PingRegex().Match(Get("ping")) is { Success: true } pm) h.PingMs = double.Parse(pm.Groups[1].Value);
+            if (PingRegex().Match(Get("ping")) is { Success: true } pm) h.PingMs = double.Parse(pm.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
             if (Get("ports") is { Length: > 0 } ps) Union(h.OpenPorts, ps);
             if (Get("filtered ports") is { Length: > 0 } fp) Union(h.FilteredPorts, fp);
             if (Get("netbios info") is { Length: > 0 } info) ParseAngryNetBios(h, info);

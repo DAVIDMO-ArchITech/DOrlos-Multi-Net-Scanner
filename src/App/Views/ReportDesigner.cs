@@ -1459,23 +1459,6 @@ public sealed partial class ReportDesigner : Window
         }
     }
 
-    /// <summary>Writes the PDF; when it's saved, the designer closes (its job is done) and the PDF opens.
-    /// On an error it stays open so nothing is lost.</summary>
-    internal bool SaveAndClose(string path, bool openAfter)
-    {
-        try { ScanReport.Write(path, _hosts, _scanTitle, _design); }
-        catch (Exception ex) { Say($"Couldn't save the PDF: {ex.Message}"); return false; }
-        Close();
-        if (!openAfter) return true;
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            MessageBox.Show(Owner, $"The PDF was saved to:\n{path}\n\nWindows couldn't open it ({ex.Message}). Is a PDF viewer installed?",
-                App.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        return true;
-    }
-
     // ── Where the devices come from: the live scan, or a saved scan loaded into the app ──
 
     private StackPanel SourceBar()

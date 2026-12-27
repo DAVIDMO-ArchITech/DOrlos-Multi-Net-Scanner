@@ -10,6 +10,11 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // The app is in English, and WPF shows en-US formats whatever the Windows language: files, reports and the
+        // command line use the same, so a German or French PC doesn't write "1,5" or a time with no AM/PM in an English report.
+        var english = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = english;
+        System.Globalization.CultureInfo.CurrentCulture = english;
         Services.SettingsStore.RenameOldFiles();
         // "Download updated companion database" keeps its file here; the newest one is used.
         OuiDatabase.UserDbPath = Services.SettingsStore.CompanionMacDb;

@@ -461,11 +461,9 @@ public sealed class Scanner
             open = open.Concat(open2).ToList();
             filtered = filtered.Except(open2).ToList();
         }
-        h.OpenPorts = open.Concat(tcpOpen.Where(c.Ports.Contains)).Distinct().Order().ToList();
-        if (o.ReportFilteredPorts) h.FilteredPorts = filtered;
         // Discovery ports that answered are worth showing even if they weren't in the port list.
-        foreach (var p in tcpOpen) if (!h.OpenPorts.Contains(p)) h.OpenPorts.Add(p);
-        h.OpenPorts.Sort();
+        h.OpenPorts = open.Concat(tcpOpen).Distinct().Order().ToList();
+        if (o.ReportFilteredPorts) h.FilteredPorts = filtered;
 
         h.DnsName = dnsTask.Result;
         if (h.DnsName == null && !h.IsThisPc && (await c.DnsCache).TryGetValue(ip, out var cachedName)) { h.DnsName = cachedName; h.DnsSource = "DNS cache"; }

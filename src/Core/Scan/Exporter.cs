@@ -72,7 +72,7 @@ public static class Exporter
         ("Scan", h => h.Plan),
         ("New device", h => h.IsNew ? "Yes" : ""),
         ("Comment", h => h.Comment),
-        ("Scanned", h => h.ScannedAt.ToString("yyyy-MM-dd HH:mm:ss")),
+        ("Scanned", h => h.ScannedAt.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)),
     ];
 
     /// <summary>Every column an export can have, in order.</summary>
@@ -82,10 +82,6 @@ public static class Exporter
     public static readonly string[] DefaultColumns =
         ["IP", "Status", "Name", "Device type", "App Intelligence Detection", "MAC", "Vendor", "Model", "Serial", "OS guess", "Ping ms", "DNS name",
          "Open ports", "Services", "Web", "Shares", "Subnet", "Switchport", "VLAN", "New device", "Comment"];
-
-    /// <summary>The formats laid out in columns, where the user can choose which columns go in.</summary>
-    public static bool UsesColumns(ExportFormat f) => f is ExportFormat.Excel or ExportFormat.Word or ExportFormat.Csv or ExportFormat.Tsv
-        or ExportFormat.Html or ExportFormat.Xml or ExportFormat.Text;
 
     private static (string Header, Func<HostResult, string?> Value)[] Pick(IReadOnlyCollection<string>? columns) =>
         columns is null ? Columns : Columns.Where(c => columns.Contains(c.Header)).ToArray() is { Length: > 0 } picked ? picked : Columns;
