@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              IsHitTestVisible="False">
-    <!-- A little robot in raised line art (light strokes, a soft shadow below and a faint highlight above, as if pressed
+    <!-- A little robot in raised line art (accent-coloured strokes, a soft shadow below and a faint highlight above, as if pressed
          into the panel), dancing while the scan finds its first devices. The dance runs only while it is on screen. -->
     <UserControl.Resources>
         <Style TargetType="Path">

@@ -1,8 +1,12 @@
 # Changelog
 
+## 2.0.51 (2026-12-26)
+
+- The scan robot is drawn in the accent colour, the same as the "No devices yet" icon.
+
 ## 2.0.50 (2026-12-26)
 
-- **A little robot dances while a scan waits for its first devices.** He takes the place of "No devices yet" from the moment Scan is pressed until the first device shows up. He is drawn in raised grey line art and stops dancing when he's off screen.
+- **A little robot dances while a scan waits for its first devices.** He takes the place of "No devices yet" from the moment Scan is pressed until the first device shows up. He is drawn in raised line art and stops dancing when he's off screen.
 - **Export Options and Open in Excel say "Run a scan first"** in a short note that fades away, instead of a status line that was easy to miss. During a scan that hasn't found anything yet, the note says to export once devices turn up.
 
 ## 2.0.49 (2026-12-26)
