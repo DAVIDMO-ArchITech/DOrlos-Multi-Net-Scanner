@@ -369,7 +369,7 @@
             <!-- While a scan runs and nothing has turned up yet, a little robot dances. -->
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="0,0,0,40"
                         Visibility="{Binding ShowScanWaiting, Converter={StaticResource BoolToVis}}">
-                <v:DancingRobot RobotSize="120" HorizontalAlignment="Center" LineBrush="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <v:DancingRobot RobotSize="120" HorizontalAlignment="Center" LineBrush="{StaticResource AccentBrush}" Opacity="0.7"/>
                 <TextBlock Text="Scanning..." FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,4"/>
                 <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" FontSize="13"
                            Text="The first devices show up here as soon as they answer."/>
