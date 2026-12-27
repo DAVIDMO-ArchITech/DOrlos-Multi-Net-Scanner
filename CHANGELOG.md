@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.49 (2026-12-26)
+
+Quiet wrong answers found in a review. None of them crashed the app.
+
+- **SNMP, NetBIOS and Bonjour answers no longer vanish when a packet gets lost** (engine 0.51.1). A printer could show its model, serial and supplies on one scan and not the next. The question is now sent again halfway through the timeout, so scans take no longer.
+- **Wi-Fi devices get a switch port, shown behind their access point** (engine 0.51.1). Before, the access point's port was taken for an uplink.
+- **A device whose web page never finishes no longer holds up the scan** (engine 0.51.1).
+- **Numbers and dates are the same on every Windows language.** On a German or French PC:
+  - imported reports read "1.5 ms" as 15 ms
+  - report headers showed a 12-hour time with no AM or PM
+  - Word and Excel files got creation dates in the wrong format
+
+  The app is in English, so files and reports now use English formats, as the screens already did.
+- **Rescanning addresses that were dead no longer lists them twice** when dead addresses are shown.
+- **A target with a huge number in it** (for example 192.168.1.99999999999) is reported as a bad target instead of stopping the whole list.
+- Removed code and a picture nothing used.
+
 ## 2.0.48 (2026-12-26)
 
 - **Device types come from D.Orlo's Network Engine.** The classifier and the evidence list moved into the engine (0.51.0), so IT.Show can use the same rules. Every answer stays the same: the old and new code were run side by side on the demo network and 20,000 generated devices, and they matched on type, confidence, reason, votes, OS guess and evidence. The engine also knows a few more firewall and switch names (SonicOS, Fireware, Firepower, Arista and others).

@@ -485,10 +485,19 @@ public sealed partial class ScanViewModel : ObservableObject
                 if (h.IsAlive || ShowDead) { if (i >= 0) Hosts[i] = h; else Hosts.Add(h); }
                 else if (i >= 0) Hosts.RemoveAt(i);
                 if (Selected == old) Selected = h;
+                old.PropertyChanged -= OnHostChanged;
                 _byIp.Remove(h.IpValue);
             }
             int di = _dead.FindIndex(d => d.IpValue == h.IpValue);
-            if (di >= 0 && h.IsAlive) { if (ShowDead) Hosts.Remove(_dead[di]); _dead.RemoveAt(di); }
+            if (di >= 0)
+            {
+                // The address was dead before: its old row goes, whether it answers now or is still dead.
+                var gone = _dead[di];
+                gone.PropertyChanged -= OnHostChanged;
+                if (ShowDead) Hosts.Remove(gone);
+                if (Selected == gone) Selected = h;
+                _dead.RemoveAt(di);
+            }
 
             if (h.IsAlive)
             {
@@ -497,7 +506,7 @@ public sealed partial class ScanViewModel : ObservableObject
             }
             else
             {
-                if (di < 0) _dead.Add(h);
+                _dead.Add(h);
                 if (ShowDead && !Hosts.Contains(h)) Hosts.Add(h);
             }
         }
@@ -567,18 +576,6 @@ public sealed partial class ScanViewModel : ObservableObject
         if (ports > 0) parts.Add($"{ports} on a known switch port");
         if (warn > 0) parts.Add($"⚠ {warn} need a look");
         GlanceText = string.Join("  ·  ", parts);
-    }
-
-    [RelayCommand]
-    private void ClearFilters()
-    {
-        Search = "";
-        Show = "Live";
-        _suppressChipFilter = true;
-        foreach (var c in TypeChips) c.IsChecked = false;
-        _suppressChipFilter = false;
-        Filters.Clear();
-        RefreshFilter();
     }
 
     private bool Filter(object o)

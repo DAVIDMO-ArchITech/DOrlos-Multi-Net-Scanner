@@ -56,6 +56,7 @@ public static class TargetParser
             }
             catch (SocketException) { errors.Add($"“{raw}”: name not found"); }
             catch (FormatException ex) { errors.Add($"“{raw}”: {ex.Message}"); }
+            catch (OverflowException) { errors.Add($"“{raw}”: a number in it is too large"); }
         }
         return new ParsedTargets(specs, errors);
     }
@@ -159,9 +160,4 @@ public static class TargetParser
         return result;
     }
 
-    public static IEnumerable<uint> Enumerate(IEnumerable<IpRange> ranges)
-    {
-        foreach (var r in ranges)
-            for (long ip = r.Start; ip <= r.End; ip++) yield return (uint)ip;
-    }
 }
