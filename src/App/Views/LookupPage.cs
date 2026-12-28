@@ -129,7 +129,7 @@ public sealed class LookupPage : UserControl
         if (_updateCts != null) { _updateCts.Cancel(); return; }
         var newPath = Services.SettingsStore.NewMacDbPath();
         if (Services.SettingsStore.CompanionMacDb == null && MessageBox.Show(Window.GetWindow(this),
-                "Download updated companion database?\n\nThe newest MAC maker lists (IEEE, Wireshark, maclookup.app) are saved as a separate file that the app uses " +
+                "Download updated companion database?\n\nThe newest MAC maker lists (IEEE, Wireshark, mac-tracker) are saved as a separate file that the app uses " +
                 "instead of its built-in copy. Keep it with the app's data.\n\n" +
                 $"File name:  {Path.GetFileName(newPath)}\n" +
                 "File type:  .db (SQLite database)\n" +
@@ -147,7 +147,7 @@ public sealed class LookupPage : UserControl
             Services.SettingsStore.Remember(Services.SettingsStore.DataFolder, Services.SettingsStore.MacDbName, Services.SettingsStore.FileKind.MacDatabase);
             OuiDatabase.Reload();
             int diff = OuiDatabase.Shared.Count - before;
-            _updateStatus.Text = $"Updated: {OuiDatabase.Shared.Count:N0} blocks ({(diff >= 0 ? "+" : "")}{diff:N0}). Downloaded from IEEE, Wireshark and maclookup.app.";
+            _updateStatus.Text = $"Updated: {OuiDatabase.Shared.Count:N0} blocks ({(diff >= 0 ? "+" : "")}{diff:N0}). Downloaded from IEEE, Wireshark and mac-tracker.";
         }
         catch (OperationCanceledException) { _updateStatus.Text = "Update cancelled. The current database is still in use."; }
         catch (Exception ex) { _updateStatus.Text = $"Couldn't update: {ex.Message}. The current database is still in use."; }

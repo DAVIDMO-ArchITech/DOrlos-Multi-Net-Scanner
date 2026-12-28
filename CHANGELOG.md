@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.52 (2026-12-28)
+
+- **The MAC database's third source is runZero's mac-tracker**, in place of maclookup.app (engine 0.52.0). 59,850 blocks from 34,308 makers. Blocks IEEE has withdrawn keep the last owner they had. The About box, the MAC lookup page, the update prompt and the report credits name it.
+- **KVM, Proxmox and QEMU virtual machines are named and typed**, and no longer called a phone with a private address. Their 52:54:00 MACs have the same locally administered bit as a randomized Wi-Fi address. Bochs, PearPC and Cooperative Linux guests are named too.
+- **Blocks IEEE lists more than once show every owner**, for example 08:00:30: Network Research Corporation / Royal Melbourne Inst of Tech / CERN.
+
 ## 2.0.51 (2026-12-26)
 
 - The scan robot is drawn in the accent colour, the same as the "No devices yet" icon.

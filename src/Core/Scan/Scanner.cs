@@ -601,7 +601,7 @@ public sealed class Scanner
         if (h.MacValue is ulong mac)
         {
             oui = OuiDatabase.Shared.Lookup(mac);
-            h.RandomizedMac = MacAddress.IsLocallyAdministered(mac) && oui?.Block != OuiBlock.Cid;
+            h.RandomizedMac = MacAddress.IsLocallyAdministered(mac) && oui is null; // CID blocks and virtual NICs (QEMU 52:54:00) are locally administered too
             if (oui != null) { h.Vendor = oui.Vendor; h.VendorShort = oui.ShortName; h.VendorCountry = oui.Country; }
             else if (h.RandomizedMac) h.Vendor = "Private address (randomized by the device)";
         }
