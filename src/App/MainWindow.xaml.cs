@@ -373,7 +373,7 @@ public partial class MainWindow : Window
             ({db.Origin})
 
             Free and open source under the MIT license.
-            MAC data: IEEE Registration Authority, Wireshark manuf (GPL-2.0, data only) and maclookup.app.
+            MAC data: IEEE Registration Authority, Wireshark manuf (GPL-2.0, data only) and runZero mac-tracker (MIT).
             {App.RepoUrl}
             """);
     }

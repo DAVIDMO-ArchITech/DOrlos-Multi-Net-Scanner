@@ -40,7 +40,7 @@ Built on **[D.Orlo's Network Engine](https://github.com/DAVIDMO-ArchITech/DOrlos
 | 🔔 **Catches newcomers** | **Recurring Scan** every 5 to 90 minutes, a **NEW** badge, a taskbar flash, and an IP conflict alarm when two MACs claim one address. |
 | 🖨️ **Toner without a login** | Any printer brand: model, serial, page count and every toner and drum level, from the standard Printer MIB. |
 | 📊 **Reports people read** | A PDF report you design on the page, an offline HTML report with charts and search, and a three-sheet Excel workbook. |
-| 🏷️ **Who made it** | 59,678 MAC blocks from three sources merged into one, built in and updatable from the app. Private (randomized) MACs are spotted, never guessed. |
+| 🏷️ **Who made it** | 59,850 MAC blocks from three sources merged into one, built in and updatable from the app. Private (randomized) MACs are spotted, never guessed. |
 | 📴 **One EXE, offline, MIT** | Nothing to install, nothing leaves your PC, no account. Settings in the registry or one portable file. |
 
 <img src="docs/images/how-it-works.svg" alt="How a scan works: several networks at once, then find (ping, ARP, TCP knock, mDNS, UPnP, listening), ask (MAC maker, SNMP, Printer MIB, switch tables, web titles, greetings), decide (weighted votes into a type with confidence and a reason) and share (Excel, PDF, HTML, Word, CSV, JSON, XML)" width="100%">
@@ -305,7 +305,7 @@ The same /24 home network (18 devices: router, printer, PC, laptops, phones, Rok
 | PDF report you can design | **Yes: charts, logo, address map** | No | No |
 | Interactive HTML report | **Yes: charts, filters, search, offline** | Static table | No |
 | Maker shown | **13 of 13 real MACs** (the other 5 flagged as phones' private addresses) | 6 of 17 | 13 of 18 |
-| MAC database | **59,678 blocks, 3 sources merged, offline, updatable in-app** | Built in | Built in |
+| MAC database | **59,850 blocks, 3 sources merged, offline, updatable in-app** | Built in | Built in |
 | Several subnets in one scan | **Yes, scanned side by side** | Yes (a list of ranges) | One range per scan (or an IP list file) |
 | Adjustable scan agents / CPU cores | **Yes / Yes** | No / No | Max threads / No |
 | Finds devices that ignore ping | ARP + TCP knock | ARP | ARP + UDP/TCP probes |
@@ -327,12 +327,12 @@ The maker of every device comes from a database **built into the app**, so no in
 | Source | What it adds |
 |---|---|
 | **IEEE Registration Authority** (MA-L, MA-M, MA-S, IAB, CID) | The official registry: full legal names, countries, and the small 28- and 36-bit blocks most lookups miss |
-| **maclookup.app** | Clean spellings, and private listings flagged |
+| **runZero mac-tracker** | Every IEEE add, change and delete since about 1998, so withdrawn blocks keep their last owner |
 | **Wireshark manuf** | Extra blocks and the community's short names |
 
 Each block also carries a **device type** where the maker tells you (Hikvision → Security Camera, Polycom → IP Phone, APC → UPS, HID → Card Reader, and so on). Names are tidied: `TP-LINK TECHNOLOGIES CO.,LTD.` becomes `TP-Link`.
 
-- **59,678 blocks in 700 KB.** It's Brotli-compressed and indexed with three hash tables (24-, 28- and 36-bit prefixes), and the longest match wins.
+- **59,850 blocks in 706 KB.** It's Brotli-compressed and indexed with three hash tables (24-, 28- and 36-bit prefixes), and the longest match wins.
 - **Loads in about 80 ms. A lookup takes about 0.2 microseconds.** A SHA-256 of the database is shown in Lookup and About.
 - **MAC lookup** page: paste any number of MACs in any format, or search by maker name.
 - **Update from the internet** downloads the latest lists and rebuilds the database, with no app update needed. It asks first, because the result is one more file to keep with the app. **Use the built-in copy** switches back.
@@ -463,6 +463,6 @@ Ideas being considered (vote or suggest in [Ideas](https://github.com/DAVIDMO-Ar
 
 ## License
 
-[MIT](LICENSE). The MAC data comes from the IEEE, Wireshark and maclookup.app; see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE). The MAC data comes from the IEEE, Wireshark and runZero's mac-tracker; see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md).
 
 Product names are trademarks of their owners and are mentioned only for comparison. This project is not affiliated with any of them.
